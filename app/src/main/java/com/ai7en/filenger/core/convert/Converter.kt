@@ -30,10 +30,10 @@ class IsoToCsoConverter @Inject constructor() : Converter {
 
     override suspend fun convert(input: File, output: File, onProgress: (Float) -> Unit) =
         withContext(Dispatchers.IO) {
-            CsoCodec.compress(input, output) {
+            CsoCodec.compress(input, output, onProgress = {
                 ensureActive()
                 onProgress(it)
-            }
+            })
         }
 }
 
