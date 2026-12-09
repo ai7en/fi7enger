@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Filenger</string>
+
+    <string name="nav_files">Файлы</string>
+    <string name="nav_network">Сеть</string>
+    <string name="nav_convert">Конвертер</string>
+    <string name="nav_settings">Настройки</string>
+
+    <string name="action_ok">ОК</string>
+    <string name="action_cancel">Отмена</string>
+    <string name="action_save">Сохранить</string>
+    <string name="action_delete">Удалить</string>
+    <string name="action_rename">Переименовать</string>
+    <string name="action_new_folder">Новая папка</string>
+    <string name="action_extract">Распаковать</string>
+    <string name="action_archive">В архив ZIP</string>
+    <string name="action_convert">Конвертировать</string>
+    <string name="action_connect">Подключиться</string>
+    <string name="action_add">Добавить</string>
+    <string name="action_back">Назад</string>
+    <string name="action_up">Вверх</string>
+    <string name="action_refresh">Обновить</string>
+
+    <string name="field_name">Название</string>
+    <string name="field_host">Адрес</string>
+    <string name="field_port">Порт</string>
+    <string name="field_user">Пользователь</string>
+    <string name="field_password">Пароль</string>
+    <string name="field_share">Общая папка</string>
+    <string name="field_domain">Домен</string>
+
+    <string name="files_empty">Папка пуста</string>
+    <string name="files_selected">Выбрано: %1$d</string>
+    <string name="files_local">Память устройства</string>
+    <string name="files_delete_confirm">Удалить выбранное (%1$d)?</string>
+    <string name="files_local_only">Доступно только для локальных файлов</string>
+    <string name="files_no_handler">Для этого типа файла пока нет просмотра</string>
+    <string name="files_select_one">Выберите один файл</string>
+    <string name="files_extracted">Распаковано</string>
+    <string name="files_archived">Архив создан</string>
+    <string name="files_done">Готово</string>
+
+    <string name="perm_title">Нужен доступ к файлам</string>
+    <string name="perm_body">Чтобы показывать память устройства, Filenger нужен доступ ко всем файлам.</string>
+    <string name="perm_button">Дать доступ</string>
+
+    <string name="network_title">Подключения</string>
+    <string name="network_empty">Добавьте FTP или SMB, чтобы работать с файлами по сети</string>
+    <string name="network_new">Новое подключение</string>
+    <string name="network_connecting">Подключение…</string>
+    <string name="type_ftp">FTP</string>
+    <string name="type_ftps">FTPS</string>
+    <string name="type_smb">SMB</string>
+
+    <string name="convert_title">Конвертер</string>
+    <string name="convert_hint">Выберите файл на вкладке «Файлы» и нажмите «Конвертировать»</string>
+    <string name="convert_source">Исходный файл: %1$s</string>
+    <string name="convert_none">Для этого формата нет конвертеров</string>
+    <string name="convert_unavailable">Скоро</string>
+    <string name="convert_done">Готово: %1$s</string>
+    <string name="convert_formats">Поддерживаемые форматы: ISO ⇄ CSO. CHD — в разработке.</string>
+    <string name="conv_iso_to_cso">ISO → CSO</string>
+    <string name="conv_cso_to_iso">CSO → ISO</string>
+    <string name="conv_chd">CHD</string>
+
+    <string name="editor_too_big">Файл слишком большой для редактора (больше 5 МБ)</string>
+    <string name="editor_saved">Сохранено</string>
+    <string name="editor_unsaved">Есть несохранённые изменения</string>
+
+    <string name="media_title">Медиаплеер</string>
+
+    <string name="settings_title">Настройки</string>
+    <string name="settings_language">Язык</string>
+    <string name="settings_language_body">Русский по умолчанию, также доступен английский. Язык можно сменить в системных настройках приложения.</string>
+    <string name="settings_open_language">Открыть настройки языка</string>
+    <string name="settings_about">О программе</string>
+    <string name="settings_about_body">Filenger 0.1 — файловый менеджер с FTP, SMB, архиватором, медиаплеером, текстовым редактором и конвертером образов.</string>
+</resources>
