@@ -1,15 +1,14 @@
 package com.ai7en.filenger.ui
 
 import android.net.Uri
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Settings
@@ -24,30 +23,30 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
-import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.navArgument
 import com.ai7en.filenger.R
 import com.ai7en.filenger.ui.browser.BrowserScreen
 import com.ai7en.filenger.ui.components.GlassBackground
 import com.ai7en.filenger.ui.components.GlassCard
 import com.ai7en.filenger.ui.components.GlassPill
-import com.ai7en.filenger.ui.convert.ConverterScreen
 import com.ai7en.filenger.ui.editor.EditorScreen
 import com.ai7en.filenger.ui.media.MediaScreen
 import com.ai7en.filenger.ui.network.NetworkScreen
 import com.ai7en.filenger.ui.settings.SettingsScreen
+import com.ai7en.filenger.ui.viewer.ImageScreen
+import com.ai7en.filenger.ui.viewer.PdfScreen
 
 private object Routes {
     const val BROWSER = "browser"
     const val NETWORK = "network"
-    const val CONVERT = "convert"
     const val SETTINGS = "settings"
     const val EDITOR = "editor"
     const val MEDIA = "media"
+    const val IMAGE = "image"
+    const val PDF = "pdf"
 }
 
 private data class NavItem(val route: String, val label: Int, val icon: ImageVector)
@@ -55,7 +54,6 @@ private data class NavItem(val route: String, val label: Int, val icon: ImageVec
 private val navItems = listOf(
     NavItem(Routes.BROWSER, R.string.nav_files, Icons.Rounded.Folder),
     NavItem(Routes.NETWORK, R.string.nav_network, Icons.Rounded.Cloud),
-    NavItem(Routes.CONVERT, R.string.nav_convert, Icons.Rounded.Autorenew),
     NavItem(Routes.SETTINGS, R.string.nav_settings, Icons.Rounded.Settings),
 )
 
@@ -63,7 +61,7 @@ private val navItems = listOf(
 fun FilengerRoot() {
     val nav = rememberNavController()
     val backStack by nav.currentBackStackEntryAsState()
-    val currentRoute = backStack?.destination?.route?.substringBefore('?')?.substringBefore('/')
+    val currentRoute = backStack?.destination?.route?.substringBefore('/')
 
     fun go(route: String) = nav.navigate(route) {
         popUpTo(nav.graph.findStartDestination().id) { saveState = true }
@@ -77,26 +75,23 @@ fun FilengerRoot() {
                 BrowserScreen(
                     onOpenEditor = { nav.navigate("${Routes.EDITOR}/${Uri.encode(it)}") },
                     onOpenMedia = { nav.navigate("${Routes.MEDIA}/${Uri.encode(it)}") },
-                    onConvert = { nav.navigate("${Routes.CONVERT}?path=${Uri.encode(it)}") },
+                    onOpenImage = { nav.navigate("${Routes.IMAGE}/${Uri.encode(it)}") },
+                    onOpenPdf = { nav.navigate("${Routes.PDF}/${Uri.encode(it)}") },
                 )
             }
             composable(Routes.NETWORK) { NetworkScreen(onConnected = { go(Routes.BROWSER) }) }
-            composable(
-                "${Routes.CONVERT}?path={path}",
-                arguments = listOf(
-                    navArgument("path") {
-                        type = NavType.StringType
-                        nullable = true
-                        defaultValue = null
-                    },
-                ),
-            ) { entry -> ConverterScreen(entry.arguments?.getString("path")) }
             composable(Routes.SETTINGS) { SettingsScreen() }
             composable("${Routes.EDITOR}/{path}") { entry ->
                 EditorScreen(entry.arguments?.getString("path").orEmpty(), onBack = { nav.popBackStack() })
             }
             composable("${Routes.MEDIA}/{path}") { entry ->
                 MediaScreen(entry.arguments?.getString("path").orEmpty(), onBack = { nav.popBackStack() })
+            }
+            composable("${Routes.IMAGE}/{path}") { entry ->
+                ImageScreen(entry.arguments?.getString("path").orEmpty(), onBack = { nav.popBackStack() })
+            }
+            composable("${Routes.PDF}/{path}") { entry ->
+                PdfScreen(entry.arguments?.getString("path").orEmpty(), onBack = { nav.popBackStack() })
             }
         }
 
@@ -119,7 +114,7 @@ fun FilengerRoot() {
                                     modifier = Modifier.size(24.dp),
                                 )
                                 if (selected) {
-                                    androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
+                                    Spacer(Modifier.size(6.dp))
                                     Text(stringResource(item.label), style = MaterialTheme.typography.labelLarge)
                                 }
                             }

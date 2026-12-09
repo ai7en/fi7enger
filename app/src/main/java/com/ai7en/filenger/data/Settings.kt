@@ -1,0 +1,75 @@
+package com.ai7en.filenger.data
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import javax.inject.Inject
+import javax.inject.Singleton
+
+enum class ThemeMode { System, Light, Dark }
+
+enum class PaletteId { Aurora, Sunset, Mint, Rose, Mono, Dynamic }
+
+enum class SortField { Name, Size, Date, Type }
+
+data class AppSettings(
+    val themeMode: ThemeMode = ThemeMode.System,
+    val palette: PaletteId = PaletteId.Aurora,
+    val sortField: SortField = SortField.Name,
+    val sortAscending: Boolean = true,
+    val foldersFirst: Boolean = true,
+)
+
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
+
+private inline fun <reified T : Enum<T>> parse(value: String?, default: T): T =
+    runCatching { if (value == null) default else enumValueOf<T>(value) }.getOrDefault(default)
+
+@Singleton
+class SettingsRepository @Inject constructor(
+    @ApplicationContext private val context: Context,
+) {
+    private object Keys {
+        val theme = stringPreferencesKey("theme")
+        val palette = stringPreferencesKey("palette")
+        val sortField = stringPreferencesKey("sort_field")
+        val sortAscending = booleanPreferencesKey("sort_ascending")
+        val foldersFirst = booleanPreferencesKey("folders_first")
+    }
+
+    val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
+        AppSettings(
+            themeMode = parse(p[Keys.theme], ThemeMode.System),
+            palette = parse(p[Keys.palette], PaletteId.Aurora),
+            sortField = parse(p[Keys.sortField], SortField.Name),
+            sortAscending = p[Keys.sortAscending] ?: true,
+            foldersFirst = p[Keys.foldersFirst] ?: true,
+        )
+    }
+
+    suspend fun setTheme(mode: ThemeMode) {
+        context.dataStore.edit { it[Keys.theme] = mode.name }
+    }
+
+    suspend fun setPalette(palette: PaletteId) {
+        context.dataStore.edit { it[Keys.palette] = palette.name }
+    }
+
+    suspend fun setSort(field: SortField, ascending: Boolean) {
+        context.dataStore.edit {
+            it[Keys.sortField] = field.name
+            it[Keys.sortAscending] = ascending
+        }
+    }
+
+    suspend fun setFoldersFirst(value: Boolean) {
+        context.dataStore.edit { it[Keys.foldersFirst] = value }
+    }
+}

@@ -4,36 +4,105 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.background
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ai7en.filenger.R
+import com.ai7en.filenger.data.PaletteId
+import com.ai7en.filenger.data.ThemeMode
 import com.ai7en.filenger.ui.components.GlassCard
+import com.ai7en.filenger.ui.theme.Palettes
+
+private fun paletteLabel(id: PaletteId): Int = when (id) {
+    PaletteId.Aurora -> R.string.palette_aurora
+    PaletteId.Sunset -> R.string.palette_sunset
+    PaletteId.Mint -> R.string.palette_mint
+    PaletteId.Rose -> R.string.palette_rose
+    PaletteId.Mono -> R.string.palette_mono
+    PaletteId.Dynamic -> R.string.palette_dynamic
+}
 
 @Composable
-fun SettingsScreen() {
+fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
     val ctx = LocalContext.current
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val dynamicAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
     Column(
-        Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp),
+        Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Spacer(Modifier.size(4.dp))
         GlassCard(Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.titleLarge)
         }
+
+        GlassCard(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.settings_theme), style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.size(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(
+                    ThemeMode.System to R.string.theme_system,
+                    ThemeMode.Light to R.string.theme_light,
+                    ThemeMode.Dark to R.string.theme_dark,
+                ).forEach { (mode, label) ->
+                    FilterChip(
+                        selected = settings.themeMode == mode,
+                        onClick = { vm.setTheme(mode) },
+                        label = { Text(stringResource(label)) },
+                    )
+                }
+            }
+        }
+
+        GlassCard(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.settings_palette), style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.size(12.dp))
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                PaletteId.entries
+                    .filter { it != PaletteId.Dynamic || dynamicAvailable }
+                    .forEach { id ->
+                        PaletteSwatch(
+                            id = id,
+                            selected = settings.palette == id,
+                            onClick = { vm.setPalette(id) },
+                        )
+                    }
+            }
+        }
+
         GlassCard(Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.settings_language), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.size(4.dp))
@@ -47,10 +116,42 @@ fun SettingsScreen() {
                 }) { Text(stringResource(R.string.settings_open_language)) }
             }
         }
+
         GlassCard(Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.settings_about), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.size(4.dp))
             Text(stringResource(R.string.settings_about_body), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        Spacer(Modifier.size(120.dp))
+    }
+}
+
+@Composable
+private fun PaletteSwatch(id: PaletteId, selected: Boolean, onClick: () -> Unit) {
+    val dark = MaterialTheme.colorScheme.background.let { (it.red + it.green + it.blue) / 3f < 0.5f }
+    val ctx = LocalContext.current
+    val colors: List<Color> = if (id == PaletteId.Dynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val s = if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
+        listOf(s.primary, s.tertiary, s.secondary, s.primary)
+    } else {
+        Palettes.preview(id, dark).let { it + it.first() }
+    }
+    Column(
+        Modifier.clip(MaterialTheme.shapes.medium).clickable(onClick = onClick).padding(4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier
+                .size(56.dp)
+                .clip(CircleShape)
+                .background(Brush.sweepGradient(colors))
+                .border(
+                    width = if (selected) 3.dp else 1.dp,
+                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                    shape = CircleShape,
+                ),
+        )
+        Spacer(Modifier.size(6.dp))
+        Text(stringResource(paletteLabel(id)), style = MaterialTheme.typography.labelMedium)
     }
 }

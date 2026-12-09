@@ -1,16 +1,24 @@
 package com.ai7en.filenger.ui.browser
 
+import android.content.Context
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ai7en.filenger.R
 import com.ai7en.filenger.core.archive.ArchiveManager
+import com.ai7en.filenger.core.fs.ArchiveFs
 import com.ai7en.filenger.core.fs.VFile
+import com.ai7en.filenger.core.fs.extension
 import com.ai7en.filenger.core.fs.joinPath
 import com.ai7en.filenger.core.fs.parentOf
 import com.ai7en.filenger.data.ActiveFs
+import com.ai7en.filenger.data.AppSettings
+import com.ai7en.filenger.data.FileResolver
 import com.ai7en.filenger.data.FsSession
+import com.ai7en.filenger.data.SettingsRepository
+import com.ai7en.filenger.data.SortField
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,31 +31,80 @@ data class BrowserState(
     val path: String = "",
     val items: List<VFile> = emptyList(),
     val loading: Boolean = false,
+    /** Ошибка чтения папки — показывается вместо списка. */
     val error: String? = null,
+    /** Ошибка операции — показывается диалогом поверх списка. */
+    val dialogError: String? = null,
     val selected: Set<String> = emptySet(),
     val label: String? = null,
     val isLocal: Boolean = true,
+    val readOnly: Boolean = false,
     val atRoot: Boolean = true,
+    val nested: Boolean = false,
+    val sortField: SortField = SortField.Name,
+    val sortAscending: Boolean = true,
+    val foldersFirst: Boolean = true,
     @StringRes val message: Int? = null,
 )
 
 @HiltViewModel
 class BrowserViewModel @Inject constructor(
     private val session: FsSession,
+    private val settingsRepo: SettingsRepository,
+    private val resolver: FileResolver,
+    @ApplicationContext private val context: Context,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(BrowserState())
     val state: StateFlow<BrowserState> = _state.asStateFlow()
 
     private var active: ActiveFs = session.current.value
+    private var raw: List<VFile> = emptyList()
+    private var settings = AppSettings()
 
     init {
         viewModelScope.launch {
             session.current.collect {
                 active = it
-                load(it.root)
+                load(it.startPath ?: it.root)
             }
         }
+        viewModelScope.launch {
+            settingsRepo.settings.collect { s ->
+                settings = s
+                _state.update {
+                    it.copy(
+                        items = sorted(raw),
+                        sortField = s.sortField,
+                        sortAscending = s.sortAscending,
+                        foldersFirst = s.foldersFirst,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun sorted(list: List<VFile>): List<VFile> {
+        val base: Comparator<VFile> = when (settings.sortField) {
+            SortField.Name -> compareBy<VFile> { it.name.lowercase() }
+            SortField.Size -> compareBy<VFile> { it.size }.thenBy { it.name.lowercase() }
+            SortField.Date -> compareBy<VFile> { it.modified }.thenBy { it.name.lowercase() }
+            SortField.Type -> compareBy<VFile> { it.extension() }.thenBy { it.name.lowercase() }
+        }
+        val ordered = if (settings.sortAscending) base else base.reversed()
+        val full = if (settings.foldersFirst) compareByDescending<VFile> { it.isDir }.then(ordered) else ordered
+        return list.sortedWith(full)
+    }
+
+    fun setSort(field: SortField) {
+        viewModelScope.launch {
+            if (settings.sortField == field) settingsRepo.setSort(field, !settings.sortAscending)
+            else settingsRepo.setSort(field, true)
+        }
+    }
+
+    fun toggleFoldersFirst() {
+        viewModelScope.launch { settingsRepo.setFoldersFirst(!settings.foldersFirst) }
     }
 
     fun refresh() = load(_state.value.path.ifEmpty { active.root })
@@ -57,15 +114,17 @@ class BrowserViewModel @Inject constructor(
             _state.update { it.copy(loading = true, error = null) }
             runCatching { active.fs.list(path) }
                 .onSuccess { list ->
-                    val sorted = list.sortedWith(compareByDescending<VFile> { it.isDir }.thenBy { it.name.lowercase() })
+                    raw = list
                     _state.update {
                         it.copy(
                             path = path,
-                            items = sorted,
+                            items = sorted(list),
                             loading = false,
                             selected = emptySet(),
                             label = active.label,
                             isLocal = active.fs.isLocal,
+                            readOnly = active.fs.isReadOnly,
+                            nested = active.nested,
                             atRoot = path.trimEnd('/') == active.root.trimEnd('/'),
                         )
                     }
@@ -80,19 +139,45 @@ class BrowserViewModel @Inject constructor(
         if (file.isDir) load(file.path)
     }
 
+    /** Открывает архив как папку (только чтение). */
+    fun openArchive(file: VFile) {
+        if (ArchiveManager.formatOf(file.name) == null) {
+            _state.update { it.copy(dialogError = "Unsupported archive: ${file.name}") }
+            return
+        }
+        viewModelScope.launch {
+            _state.update { it.copy(loading = true) }
+            runCatching {
+                val local = resolver.local(file.path)
+                val fs = ArchiveFs(local, File(context.cacheDir, "archive"))
+                fs.list("/") // сразу проверяем, что архив читается
+                fs
+            }.onSuccess { fs ->
+                _state.update { it.copy(loading = false) }
+                session.push(fs, "/", file.name, returnPath = _state.value.path)
+            }.onFailure { e ->
+                _state.update { it.copy(loading = false, dialogError = e.message ?: e.toString()) }
+            }
+        }
+    }
+
     /** Возвращает true, если обработал «назад». */
     fun back(): Boolean {
         val s = _state.value
         return when {
             s.selected.isNotEmpty() -> { _state.update { it.copy(selected = emptySet()) }; true }
             !s.atRoot -> { load(parentOf(s.path)); true }
+            s.nested -> session.pop()
             else -> false
         }
     }
 
     fun up() {
         val s = _state.value
-        if (!s.atRoot) load(parentOf(s.path))
+        when {
+            !s.atRoot -> load(parentOf(s.path))
+            s.nested -> session.pop()
+        }
     }
 
     fun toggleSelect(file: VFile) = _state.update {
@@ -101,26 +186,25 @@ class BrowserViewModel @Inject constructor(
 
     fun clearMessage() = _state.update { it.copy(message = null) }
 
-    private fun selectedFiles(): List<VFile> = _state.value.let { s -> s.items.filter { it.path in s.selected } }
+    fun clearDialogError() = _state.update { it.copy(dialogError = null) }
 
-    fun singleSelected(): VFile? = selectedFiles().singleOrNull()
+    fun selectedFiles(): List<VFile> = _state.value.let { s -> s.items.filter { it.path in s.selected } }
+
+    suspend fun resolveLocal(file: VFile): File = resolver.local(file.path)
 
     private fun runOp(@StringRes done: Int? = null, block: suspend () -> Unit) {
         viewModelScope.launch {
-            _state.update { it.copy(loading = true, error = null) }
+            _state.update { it.copy(loading = true) }
             runCatching { block() }
                 .onSuccess { if (done != null) _state.update { s -> s.copy(message = done) } }
-                .onFailure { e -> _state.update { it.copy(error = e.message ?: e.toString()) } }
+                .onFailure { e -> _state.update { it.copy(dialogError = e.message ?: e.toString()) } }
             load(_state.value.path)
         }
     }
 
     fun mkdir(name: String) = runOp { active.fs.mkdir(joinPath(_state.value.path, name)) }
 
-    fun deleteSelected() {
-        val files = selectedFiles()
-        runOp { files.forEach { active.fs.delete(it) } }
-    }
+    fun delete(files: List<VFile>) = runOp { files.forEach { active.fs.delete(it) } }
 
     fun rename(file: VFile, newName: String) =
         runOp { active.fs.rename(file, joinPath(parentOf(file.path), newName)) }
@@ -132,12 +216,12 @@ class BrowserViewModel @Inject constructor(
         runOp(R.string.files_extracted) { ArchiveManager.extract(src, target) }
     }
 
-    fun archiveSelected() {
+    fun archive(files: List<VFile>) {
         if (!active.fs.isLocal) return _state.update { it.copy(message = R.string.files_local_only) }
-        val files = selectedFiles().map { File(it.path) }
-        if (files.isEmpty()) return
-        val base = if (files.size == 1) files[0].nameWithoutExtension else "archive"
-        val dest = File(files[0].parentFile, "$base.zip")
-        runOp(R.string.files_archived) { ArchiveManager.createZip(files, dest) }
+        val src = files.map { File(it.path) }
+        if (src.isEmpty()) return
+        val base = if (src.size == 1) src[0].nameWithoutExtension else "archive"
+        val dest = File(src[0].parentFile, "$base.zip")
+        runOp(R.string.files_archived) { ArchiveManager.createZip(src, dest) }
     }
 }

@@ -1,6 +1,5 @@
 package com.ai7en.filenger.ui.media
 
-import android.content.Context
 import android.net.Uri
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,41 +34,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.ai7en.filenger.R
-import com.ai7en.filenger.data.FsSession
 import com.ai7en.filenger.ui.components.GlassCard
-import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import java.io.File
-import javax.inject.Inject
-
-@HiltViewModel
-class MediaViewModel @Inject constructor(
-    private val session: FsSession,
-    @ApplicationContext private val context: Context,
-) : ViewModel() {
-
-    /** Для локальных файлов — прямой URI, для сетевых — копия в кэше (потоковое воспроизведение появится позже). */
-    suspend fun uriFor(path: String): Uri = withContext(Dispatchers.IO) {
-        val active = session.current.value
-        if (active.fs.isLocal) return@withContext Uri.fromFile(File(path))
-        val dir = File(context.cacheDir, "media").apply { mkdirs() }
-        val target = File(dir, path.substringAfterLast('/'))
-        active.fs.open(path).use { input -> target.outputStream().use { input.copyTo(it) } }
-        Uri.fromFile(target)
-    }
-}
+import com.ai7en.filenger.ui.viewer.ResolverViewModel
 
 @Composable
-fun MediaScreen(path: String, onBack: () -> Unit, vm: MediaViewModel = hiltViewModel()) {
+fun MediaScreen(path: String, onBack: () -> Unit, vm: ResolverViewModel = hiltViewModel()) {
     val context = LocalContext.current
-    val uri by produceState<Uri?>(null, path) { value = runCatching { vm.uriFor(path) }.getOrNull() }
+    val uri by produceState<Uri?>(null, path) { value = runCatching { Uri.fromFile(vm.local(path)) }.getOrNull() }
     val player = remember { ExoPlayer.Builder(context).build() }
 
     DisposableEffect(Unit) { onDispose { player.release() } }

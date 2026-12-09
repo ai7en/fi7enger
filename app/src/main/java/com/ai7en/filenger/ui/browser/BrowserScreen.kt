@@ -9,9 +9,13 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,30 +26,36 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
-import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Audiotrack
+import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.DriveFileRenameOutline
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderZip
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Storage
-import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.Unarchive
-import androidx.compose.material.icons.rounded.DriveFileRenameOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -56,24 +66,35 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
 import com.ai7en.filenger.R
+import com.ai7en.filenger.core.archive.ArchiveManager
 import com.ai7en.filenger.core.fs.FileKind
 import com.ai7en.filenger.core.fs.VFile
 import com.ai7en.filenger.core.fs.kind
+import com.ai7en.filenger.data.SortField
 import com.ai7en.filenger.ui.components.GlassCard
+import com.ai7en.filenger.ui.components.glassSource
+import com.ai7en.filenger.ui.convert.ConvertDialog
+import com.ai7en.filenger.ui.openWith
+import kotlinx.coroutines.launch
+import java.io.File
 import java.text.DateFormat
 import java.util.Date
 
@@ -96,6 +117,7 @@ private fun iconFor(kind: FileKind): ImageVector = when (kind) {
     FileKind.Audio -> Icons.Rounded.Audiotrack
     FileKind.Video -> Icons.Rounded.Movie
     FileKind.Image -> Icons.Rounded.Image
+    FileKind.Pdf -> Icons.Rounded.PictureAsPdf
     FileKind.Archive -> Icons.Rounded.FolderZip
     FileKind.Disc -> Icons.Rounded.Storage
     FileKind.Other -> Icons.AutoMirrored.Rounded.InsertDriveFile
@@ -105,16 +127,19 @@ private fun iconFor(kind: FileKind): ImageVector = when (kind) {
 fun BrowserScreen(
     onOpenEditor: (String) -> Unit,
     onOpenMedia: (String) -> Unit,
-    onConvert: (String) -> Unit,
+    onOpenImage: (String) -> Unit,
+    onOpenPdf: (String) -> Unit,
     vm: BrowserViewModel = hiltViewModel(),
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
     var hasAccess by remember { mutableStateOf(hasStorageAccess(ctx)) }
     var showNewFolder by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<VFile?>(null) }
-    var showDelete by remember { mutableStateOf(false) }
-    var extractTarget by remember { mutableStateOf<VFile?>(null) }
+    var deleteTargets by remember { mutableStateOf<List<VFile>?>(null) }
+    var optionsTarget by remember { mutableStateOf<VFile?>(null) }
+    var convertPath by remember { mutableStateOf<String?>(null) }
 
     val legacyPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         hasAccess = hasStorageAccess(ctx)
@@ -127,14 +152,27 @@ fun BrowserScreen(
         hasAccess = now
     }
 
-    BackHandler(enabled = state.selected.isNotEmpty() || !state.atRoot) { vm.back() }
+    BackHandler(enabled = state.selected.isNotEmpty() || !state.atRoot || state.nested) { vm.back() }
 
-    val needsPermission = state.isLocal && !hasAccess
+    val needsPermission = state.isLocal && !state.nested && !hasAccess
+
+    val openFile: (VFile) -> Unit = { f ->
+        when (f.kind()) {
+            FileKind.Folder -> vm.open(f)
+            FileKind.Text -> onOpenEditor(f.path)
+            FileKind.Audio, FileKind.Video -> onOpenMedia(f.path)
+            FileKind.Image -> onOpenImage(f.path)
+            FileKind.Pdf -> onOpenPdf(f.path)
+            FileKind.Archive -> vm.openArchive(f)
+            FileKind.Disc -> if (state.isLocal) convertPath = f.path else optionsTarget = f
+            FileKind.Other -> optionsTarget = f
+        }
+    }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)) {
             Spacer(Modifier.size(8.dp))
-            HeaderCard(state, vm::up, vm::refresh)
+            HeaderCard(state, vm::up, vm::refresh, vm::setSort, vm::toggleFoldersFirst)
             Spacer(Modifier.size(12.dp))
 
             when {
@@ -156,26 +194,20 @@ fun BrowserScreen(
                     Text(stringResource(R.string.files_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 else -> LazyColumn(
-                    Modifier.weight(1f),
+                    Modifier.weight(1f).glassSource(),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 180.dp),
+                    contentPadding = PaddingValues(bottom = 180.dp),
                 ) {
                     items(state.items, key = { it.path }) { file ->
                         FileRow(
                             file = file,
+                            showThumbnail = state.isLocal,
                             selected = file.path in state.selected,
                             onClick = {
-                                if (state.selected.isNotEmpty()) vm.toggleSelect(file)
-                                else when (file.kind()) {
-                                    FileKind.Folder -> vm.open(file)
-                                    FileKind.Text -> onOpenEditor(file.path)
-                                    FileKind.Audio, FileKind.Video -> onOpenMedia(file.path)
-                                    FileKind.Archive -> extractTarget = file
-                                    FileKind.Disc -> onConvert(file.path)
-                                    else -> vm.toggleSelect(file)
-                                }
+                                if (state.selected.isNotEmpty()) vm.toggleSelect(file) else openFile(file)
                             },
-                            onLongClick = { vm.toggleSelect(file) },
+                            onLongClick = { if (state.readOnly) optionsTarget = file else vm.toggleSelect(file) },
+                            onMore = { optionsTarget = file },
                         )
                     }
                 }
@@ -191,14 +223,11 @@ fun BrowserScreen(
                 if (state.selected.isNotEmpty()) {
                     SelectionBar(
                         count = state.selected.size,
-                        single = vm.singleSelected(),
-                        onDelete = { showDelete = true },
-                        onRename = { renameTarget = vm.singleSelected() },
-                        onArchive = vm::archiveSelected,
-                        onExtract = { vm.singleSelected()?.let { extractTarget = it } },
-                        onConvert = { vm.singleSelected()?.let { onConvert(it.path) } },
+                        onRename = { renameTarget = vm.selectedFiles().singleOrNull() },
+                        onArchive = { vm.archive(vm.selectedFiles()) },
+                        onDelete = { deleteTargets = vm.selectedFiles() },
                     )
-                } else {
+                } else if (!state.readOnly) {
                     GlassCard(
                         shape = CircleShape,
                         strong = true,
@@ -226,23 +255,45 @@ fun BrowserScreen(
             onConfirm = { vm.rename(f, it); renameTarget = null },
         )
     }
-    if (showDelete) AlertDialog(
-        onDismissRequest = { showDelete = false },
-        text = { Text(stringResource(R.string.files_delete_confirm, state.selected.size)) },
-        confirmButton = {
-            TextButton({ vm.deleteSelected(); showDelete = false }) { Text(stringResource(R.string.action_delete)) }
-        },
-        dismissButton = { TextButton({ showDelete = false }) { Text(stringResource(R.string.action_cancel)) } },
-    )
-    extractTarget?.let { f ->
+    deleteTargets?.let { targets ->
         AlertDialog(
-            onDismissRequest = { extractTarget = null },
-            title = { Text(f.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            onDismissRequest = { deleteTargets = null },
+            text = { Text(stringResource(R.string.files_delete_confirm, targets.size)) },
             confirmButton = {
-                TextButton({ vm.extract(f); extractTarget = null }) { Text(stringResource(R.string.action_extract)) }
+                TextButton({ vm.delete(targets); deleteTargets = null }) { Text(stringResource(R.string.action_delete)) }
             },
-            dismissButton = { TextButton({ extractTarget = null }) { Text(stringResource(R.string.action_cancel)) } },
+            dismissButton = { TextButton({ deleteTargets = null }) { Text(stringResource(R.string.action_cancel)) } },
         )
+    }
+    optionsTarget?.let { f ->
+        val kind = f.kind()
+        FileOptionsDialog(
+            file = f,
+            onDismiss = { optionsTarget = null },
+            canModify = !state.readOnly,
+            canOpen = kind != FileKind.Other,
+            canOpenWith = !f.isDir,
+            canExtract = kind == FileKind.Archive && state.isLocal && ArchiveManager.formatOf(f.name) != null,
+            canConvert = kind == FileKind.Disc && state.isLocal,
+            canArchive = state.isLocal && !state.readOnly,
+            onOpen = { optionsTarget = null; openFile(f) },
+            onOpenWith = {
+                optionsTarget = null
+                scope.launch {
+                    runCatching { vm.resolveLocal(f) }
+                        .onSuccess { openWith(ctx, it) }
+                        .onFailure { e -> android.widget.Toast.makeText(ctx, e.message ?: "", android.widget.Toast.LENGTH_SHORT).show() }
+                }
+            },
+            onExtract = { optionsTarget = null; vm.extract(f) },
+            onConvert = { optionsTarget = null; convertPath = f.path },
+            onArchive = { optionsTarget = null; vm.archive(listOf(f)) },
+            onRename = { optionsTarget = null; renameTarget = f },
+            onDelete = { optionsTarget = null; deleteTargets = listOf(f) },
+        )
+    }
+    convertPath?.let { path ->
+        ConvertDialog(path, onDismiss = { convertPath = null; vm.refresh() })
     }
     state.message?.let {
         AlertDialog(
@@ -251,19 +302,33 @@ fun BrowserScreen(
             confirmButton = { TextButton(vm::clearMessage) { Text(stringResource(R.string.action_ok)) } },
         )
     }
+    state.dialogError?.let {
+        AlertDialog(
+            onDismissRequest = vm::clearDialogError,
+            text = { Text(it) },
+            confirmButton = { TextButton(vm::clearDialogError) { Text(stringResource(R.string.action_ok)) } },
+        )
+    }
 }
 
 @Composable
-private fun HeaderCard(state: BrowserState, onUp: () -> Unit, onRefresh: () -> Unit) {
+private fun HeaderCard(
+    state: BrowserState,
+    onUp: () -> Unit,
+    onRefresh: () -> Unit,
+    onSort: (SortField) -> Unit,
+    onFoldersFirst: () -> Unit,
+) {
+    var menu by remember { mutableStateOf(false) }
     GlassCard(Modifier.fillMaxWidth(), contentPadding = 8.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onUp, enabled = !state.atRoot) {
+            IconButton(onUp, enabled = !state.atRoot || state.nested) {
                 Icon(Icons.Rounded.ArrowUpward, stringResource(R.string.action_up))
             }
             Column(Modifier.weight(1f)) {
                 val title = if (state.selected.isNotEmpty()) stringResource(R.string.files_selected, state.selected.size)
                 else state.label ?: stringResource(R.string.files_local)
-                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     state.path,
                     style = MaterialTheme.typography.bodySmall,
@@ -272,29 +337,72 @@ private fun HeaderCard(state: BrowserState, onUp: () -> Unit, onRefresh: () -> U
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            Box {
+                IconButton({ menu = true }) { Icon(Icons.AutoMirrored.Rounded.Sort, stringResource(R.string.sort_title)) }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    listOf(
+                        SortField.Name to R.string.sort_name,
+                        SortField.Size to R.string.sort_size,
+                        SortField.Date to R.string.sort_date,
+                        SortField.Type to R.string.sort_type,
+                    ).forEach { (field, label) ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(label)) },
+                            trailingIcon = {
+                                if (state.sortField == field) Icon(
+                                    if (state.sortAscending) Icons.Rounded.ArrowUpward else Icons.Rounded.ArrowDownward,
+                                    null,
+                                )
+                            },
+                            onClick = { onSort(field) },
+                        )
+                    }
+                    HorizontalDivider()
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.sort_folders_first)) },
+                        trailingIcon = { if (state.foldersFirst) Icon(Icons.Rounded.Check, null) },
+                        onClick = onFoldersFirst,
+                    )
+                }
+            }
             IconButton(onRefresh) { Icon(Icons.Rounded.Refresh, stringResource(R.string.action_refresh)) }
         }
     }
 }
 
 @Composable
-private fun FileRow(file: VFile, selected: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun FileRow(
+    file: VFile,
+    showThumbnail: Boolean,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onMore: () -> Unit,
+) {
+    val kind = file.kind()
     GlassCard(
         Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
         strong = selected,
+        blur = false,
         onClick = onClick,
         onLongClick = onLongClick,
-        contentPadding = 12.dp,
+        contentPadding = 10.dp,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                if (selected) Icons.Rounded.Check else iconFor(file.kind()),
-                null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(28.dp),
-            )
-            Spacer(Modifier.size(12.dp))
+            if (selected) {
+                Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(44.dp).padding(8.dp))
+            } else if (showThumbnail && (kind == FileKind.Image || kind == FileKind.Video)) {
+                AsyncImage(
+                    model = File(file.path),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)),
+                )
+            } else {
+                Icon(iconFor(kind), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(44.dp).padding(8.dp))
+            }
+            Spacer(Modifier.size(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(file.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val meta = buildString {
@@ -307,28 +415,77 @@ private fun FileRow(file: VFile, selected: Boolean, onClick: () -> Unit, onLongC
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            IconButton(onMore) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.action_options)) }
         }
     }
 }
 
 @Composable
-private fun SelectionBar(
-    count: Int,
-    single: VFile?,
-    onDelete: () -> Unit,
-    onRename: () -> Unit,
-    onArchive: () -> Unit,
-    onExtract: () -> Unit,
-    onConvert: () -> Unit,
-) {
+private fun SelectionBar(count: Int, onRename: () -> Unit, onArchive: () -> Unit, onDelete: () -> Unit) {
     GlassCard(shape = RoundedCornerShape(30.dp), strong = true, contentPadding = 6.dp) {
         Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
             if (count == 1) IconButton(onRename) { Icon(Icons.Rounded.DriveFileRenameOutline, stringResource(R.string.action_rename)) }
             IconButton(onArchive) { Icon(Icons.Rounded.FolderZip, stringResource(R.string.action_archive)) }
-            if (single?.kind() == FileKind.Archive) IconButton(onExtract) { Icon(Icons.Rounded.Unarchive, stringResource(R.string.action_extract)) }
-            if (single?.kind() == FileKind.Disc) IconButton(onConvert) { Icon(Icons.Rounded.Autorenew, stringResource(R.string.action_convert)) }
             IconButton(onDelete) { Icon(Icons.Rounded.Delete, stringResource(R.string.action_delete), tint = MaterialTheme.colorScheme.error) }
         }
+    }
+}
+
+@Composable
+private fun FileOptionsDialog(
+    file: VFile,
+    onDismiss: () -> Unit,
+    canModify: Boolean,
+    canOpen: Boolean,
+    canOpenWith: Boolean,
+    canExtract: Boolean,
+    canConvert: Boolean,
+    canArchive: Boolean,
+    onOpen: () -> Unit,
+    onOpenWith: () -> Unit,
+    onExtract: () -> Unit,
+    onConvert: () -> Unit,
+    onArchive: () -> Unit,
+    onRename: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            Modifier
+                .clip(RoundedCornerShape(28.dp))
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(vertical = 12.dp),
+        ) {
+            Text(
+                file.name,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+            )
+            if (canOpen) OptionRow(Icons.AutoMirrored.Rounded.OpenInNew, stringResource(R.string.action_open), onOpen)
+            if (canOpenWith) OptionRow(Icons.AutoMirrored.Rounded.OpenInNew, stringResource(R.string.action_open_with), onOpenWith)
+            if (canExtract) OptionRow(Icons.Rounded.Unarchive, stringResource(R.string.action_extract), onExtract)
+            if (canConvert) OptionRow(Icons.Rounded.Autorenew, stringResource(R.string.action_convert), onConvert)
+            if (canArchive) OptionRow(Icons.Rounded.FolderZip, stringResource(R.string.action_archive), onArchive)
+            if (canModify) {
+                OptionRow(Icons.Rounded.DriveFileRenameOutline, stringResource(R.string.action_rename), onRename)
+                OptionRow(Icons.Rounded.Delete, stringResource(R.string.action_delete), onDelete, danger = true)
+            }
+        }
+    }
+}
+
+@Composable
+private fun OptionRow(icon: ImageVector, label: String, onClick: () -> Unit, danger: Boolean = false) {
+    val color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = if (danger) color else MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.size(16.dp))
+        Text(label, color = color)
     }
 }
 

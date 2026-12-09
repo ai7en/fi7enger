@@ -19,6 +19,10 @@ slf4j = "1.7.36"
 commonsCompress = "1.27.1"
 xz = "1.10"
 junit = "4.13.2"
+haze = "1.3.1"
+datastore = "1.1.1"
+coil = "2.7.0"
+junrar = "7.5.5"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
@@ -47,6 +51,11 @@ slf4j-nop = { module = "org.slf4j:slf4j-nop", version.ref = "slf4j" }
 commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "commonsCompress" }
 xz = { module = "org.tukaani:xz", version.ref = "xz" }
 junit = { module = "junit:junit", version.ref = "junit" }
+haze = { module = "dev.chrisbanes.haze:haze", version.ref = "haze" }
+androidx-datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
+coil-compose = { module = "io.coil-kt:coil-compose", version.ref = "coil" }
+coil-video = { module = "io.coil-kt:coil-video", version.ref = "coil" }
+junrar = { module = "com.github.junrar:junrar", version.ref = "junrar" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

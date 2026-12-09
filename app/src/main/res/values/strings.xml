@@ -76,4 +76,33 @@
     <string name="settings_open_language">Открыть настройки языка</string>
     <string name="settings_about">О программе</string>
     <string name="settings_about_body">Filenger 0.1 — файловый менеджер с FTP, SMB, архиватором, медиаплеером, текстовым редактором и конвертером образов.</string>
+
+    <string name="action_open">Открыть</string>
+    <string name="action_open_with">Открыть с помощью…</string>
+    <string name="action_options">Параметры</string>
+    <string name="action_close">Закрыть</string>
+    <string name="open_with_chooser">Открыть с помощью</string>
+    <string name="open_with_none">Нет приложения для этого файла</string>
+
+    <string name="sort_title">Сортировка</string>
+    <string name="sort_name">По имени</string>
+    <string name="sort_size">По размеру</string>
+    <string name="sort_date">По дате</string>
+    <string name="sort_type">По типу</string>
+    <string name="sort_folders_first">Папки сверху</string>
+
+    <string name="viewer_error">Не удалось открыть файл</string>
+    <string name="archive_readonly">Архив открыт только для чтения</string>
+
+    <string name="settings_theme">Тема</string>
+    <string name="theme_system">Системная</string>
+    <string name="theme_light">Светлая</string>
+    <string name="theme_dark">Тёмная</string>
+    <string name="settings_palette">Цветовая гамма</string>
+    <string name="palette_aurora">Аврора</string>
+    <string name="palette_sunset">Закат</string>
+    <string name="palette_mint">Мята</string>
+    <string name="palette_rose">Роза</string>
+    <string name="palette_mono">Моно</string>
+    <string name="palette_dynamic">Material You</string>
 </resources>
