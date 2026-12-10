@@ -62,6 +62,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -358,6 +359,7 @@ private fun HeaderCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (state.isLocal && !state.nested) StorageInfo(state.path)
             }
             Box {
                 IconButton({ menu = true }) { Icon(Icons.AutoMirrored.Rounded.Sort, stringResource(R.string.sort_title)) }
@@ -586,9 +588,37 @@ private fun TabStrip(
             }
         }
         GlassCard(shape = CircleShape, onClick = onNew, contentPadding = 0.dp) {
-            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Add, stringResource(R.string.tab_new))
+            Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Add, stringResource(R.string.tab_new), Modifier.size(22.dp))
             }
         }
     }
+}
+
+/** Свободное место во внутренней памяти: подпись и тонкая полоска занятого. */
+@Composable
+private fun StorageInfo(refreshKey: String) {
+    val info = remember(refreshKey) {
+        runCatching {
+            val st = android.os.StatFs(Environment.getExternalStorageDirectory().path)
+            st.blockSizeLong.let { it * st.availableBlocksLong to it * st.blockCountLong }
+        }.getOrNull()
+    } ?: return
+    val (free, total) = info
+    if (total <= 0) return
+    Spacer(Modifier.size(4.dp))
+    Text(
+        stringResource(R.string.storage_free, formatSize(free), formatSize(total)),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+    )
+    Spacer(Modifier.size(3.dp))
+    LinearProgressIndicator(
+        progress = { (1f - free.toFloat() / total).coerceIn(0f, 1f) },
+        modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape),
+        strokeCap = androidx.compose.ui.graphics.StrokeCap.Round,
+        gapSize = 0.dp,
+        drawStopIndicator = {},
+    )
 }

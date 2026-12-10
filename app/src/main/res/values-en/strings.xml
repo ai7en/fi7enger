@@ -114,4 +114,5 @@
     <string name="chd_err_missing">File from the CUE not found: %1$s</string>
     <string name="chd_err_sector">%1$s is not a multiple of 2352 bytes — a raw image is required (MODE1/2352, MODE2/2352 or AUDIO)</string>
     <string name="chd_err_mode">Not supported: %1$s. Raw 2352-byte sectors are required.</string>
+    <string name="storage_free">%1$s free of %2$s</string>
 </resources>

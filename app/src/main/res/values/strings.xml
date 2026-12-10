@@ -114,4 +114,5 @@
     <string name="chd_err_missing">Не найден файл из CUE: %1$s</string>
     <string name="chd_err_sector">Размер %1$s не кратен 2352 байтам — нужен сырой образ (MODE1/2352, MODE2/2352 или AUDIO)</string>
     <string name="chd_err_mode">Не поддерживается: %1$s. Нужны сырые секторы по 2352 байта.</string>
+    <string name="storage_free">Свободно %1$s из %2$s</string>
 </resources>
