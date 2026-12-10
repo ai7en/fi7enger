@@ -152,4 +152,5 @@
     <string name="menu_analyze">Анализ места</string>
     <string name="analyze_title">Что занимает место</string>
     <string name="analyze_total">Всего: %1$s</string>
+    <string name="widget_description">Свободное место во внутренней памяти</string>
 </resources>

@@ -1,6 +1,11 @@
 package com.ai7en.filenger.ui
 
 import android.net.Uri
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -70,7 +75,15 @@ fun FilengerRoot() {
     }
 
     GlassBackground {
-        NavHost(nav, startDestination = Routes.BROWSER, modifier = Modifier.fillMaxSize()) {
+        NavHost(
+            nav,
+            startDestination = Routes.BROWSER,
+            modifier = Modifier.fillMaxSize(),
+            enterTransition = { fadeIn(tween(220)) + scaleIn(tween(220), initialScale = 0.96f) },
+            exitTransition = { fadeOut(tween(160)) },
+            popEnterTransition = { fadeIn(tween(220)) + scaleIn(tween(220), initialScale = 0.96f) },
+            popExitTransition = { fadeOut(tween(200)) + scaleOut(tween(200), targetScale = 0.92f) },
+        ) {
             composable(Routes.BROWSER) {
                 BrowserScreen(
                     onOpenEditor = { nav.navigate("${Routes.EDITOR}/${Uri.encode(it)}") },

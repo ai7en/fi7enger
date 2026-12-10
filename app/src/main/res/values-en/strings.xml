@@ -152,4 +152,5 @@
     <string name="menu_analyze">Storage analysis</string>
     <string name="analyze_title">What takes up space</string>
     <string name="analyze_total">Total: %1$s</string>
+    <string name="widget_description">Free space in internal storage</string>
 </resources>

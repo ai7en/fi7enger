@@ -227,6 +227,7 @@ fun BrowserScreen(
             ) {
                 items(state.items, key = { it.path }) { file ->
                     FileRow(
+                        modifier = Modifier.animateItem(),
                         file = file,
                         showThumbnail = state.isLocal,
                         selected = file.path in state.selected,
@@ -445,6 +446,7 @@ private fun HeaderCard(
 
 @Composable
 private fun FileRow(
+    modifier: Modifier = Modifier,
     file: VFile,
     showThumbnail: Boolean,
     selected: Boolean,
@@ -454,7 +456,7 @@ private fun FileRow(
 ) {
     val kind = file.kind()
     GlassCard(
-        Modifier.fillMaxWidth(),
+        modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
         strong = selected,
         blur = false,
