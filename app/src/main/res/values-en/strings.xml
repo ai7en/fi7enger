@@ -59,10 +59,9 @@
     <string name="convert_none">No converters for this format</string>
     <string name="convert_unavailable">Coming soon</string>
     <string name="convert_done">Done: %1$s</string>
-    <string name="convert_formats">Supported formats: ISO ⇄ CSO. CHD is in development.</string>
+    <string name="convert_formats">Supported formats: ISO ⇄ CSO, ISO → CHD, CUE/BIN → CHD.</string>
     <string name="conv_iso_to_cso">ISO → CSO</string>
     <string name="conv_cso_to_iso">CSO → ISO</string>
-    <string name="conv_chd">CHD</string>
 
     <string name="editor_too_big">File is too large for the editor (over 5 MB)</string>
     <string name="editor_saved">Saved</string>
@@ -107,4 +106,12 @@
     <string name="palette_dynamic">Material You</string>
     <string name="tab_new">New tab</string>
     <string name="tab_close">Close tab</string>
+    <string name="conv_iso_to_chd">ISO → CHD</string>
+    <string name="conv_cue_to_chd">CUE/BIN → CHD</string>
+    <string name="chd_err_format">Unsupported or damaged image (an ISO must be a multiple of 2048 bytes)</string>
+    <string name="chd_err_io">File read or write error</string>
+    <string name="chd_err_other">Could not create the CHD (code %1$d)</string>
+    <string name="chd_err_missing">File from the CUE not found: %1$s</string>
+    <string name="chd_err_sector">%1$s is not a multiple of 2352 bytes — a raw image is required (MODE1/2352, MODE2/2352 or AUDIO)</string>
+    <string name="chd_err_mode">Not supported: %1$s. Raw 2352-byte sectors are required.</string>
 </resources>

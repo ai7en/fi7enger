@@ -46,7 +46,7 @@ private val audioExt = setOf("mp3", "flac", "ogg", "opus", "wav", "m4a", "aac")
 private val videoExt = setOf("mp4", "mkv", "webm", "avi", "mov", "3gp")
 private val imageExt = setOf("png", "jpg", "jpeg", "gif", "webp", "bmp")
 private val archiveExt = setOf("zip", "7z", "rar", "tar", "tgz", "gz")
-private val discExt = setOf("iso", "cso", "chd")
+private val discExt = setOf("iso", "cso", "chd", "cue")
 
 fun VFile.extension(): String = name.substringAfterLast('.', "").lowercase()
 

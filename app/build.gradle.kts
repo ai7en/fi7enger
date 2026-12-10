@@ -16,7 +16,21 @@ android {
         targetSdk = 35
         // В CI versionCode растёт с каждым запуском, чтобы новая сборка ставилась как обновление.
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
-        versionName = "0.2.0"
+        versionName = "0.3.0"
+
+        externalNativeBuild {
+            cmake {
+                // Страницы по 16 КБ (Android 15+).
+                arguments += "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
     }
 
     androidResources {

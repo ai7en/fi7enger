@@ -59,10 +59,9 @@
     <string name="convert_none">Для этого формата нет конвертеров</string>
     <string name="convert_unavailable">Скоро</string>
     <string name="convert_done">Готово: %1$s</string>
-    <string name="convert_formats">Поддерживаемые форматы: ISO ⇄ CSO. CHD — в разработке.</string>
+    <string name="convert_formats">Поддерживаемые форматы: ISO ⇄ CSO, ISO → CHD, CUE/BIN → CHD.</string>
     <string name="conv_iso_to_cso">ISO → CSO</string>
     <string name="conv_cso_to_iso">CSO → ISO</string>
-    <string name="conv_chd">CHD</string>
 
     <string name="editor_too_big">Файл слишком большой для редактора (больше 5 МБ)</string>
     <string name="editor_saved">Сохранено</string>
@@ -107,4 +106,12 @@
     <string name="palette_dynamic">Material You</string>
     <string name="tab_new">Новая вкладка</string>
     <string name="tab_close">Закрыть вкладку</string>
+    <string name="conv_iso_to_chd">ISO → CHD</string>
+    <string name="conv_cue_to_chd">CUE/BIN → CHD</string>
+    <string name="chd_err_format">Неподдерживаемый или повреждённый образ (для ISO размер должен быть кратен 2048 байтам)</string>
+    <string name="chd_err_io">Ошибка чтения или записи файла</string>
+    <string name="chd_err_other">Не удалось создать CHD (код %1$d)</string>
+    <string name="chd_err_missing">Не найден файл из CUE: %1$s</string>
+    <string name="chd_err_sector">Размер %1$s не кратен 2352 байтам — нужен сырой образ (MODE1/2352, MODE2/2352 или AUDIO)</string>
+    <string name="chd_err_mode">Не поддерживается: %1$s. Нужны сырые секторы по 2352 байта.</string>
 </resources>

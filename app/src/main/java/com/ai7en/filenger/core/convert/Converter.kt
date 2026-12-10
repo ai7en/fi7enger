@@ -1,8 +1,13 @@
 package com.ai7en.filenger.core.convert
 
+import android.content.Context
 import androidx.annotation.StringRes
 import com.ai7en.filenger.R
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -52,29 +57,84 @@ class CsoToIsoConverter @Inject constructor() : Converter {
         }
 }
 
-/**
- * CHD требует нативной библиотеки (libchdr через NDK) — подключим отдельным модулем.
- * Пока заглушка, чтобы формат был виден в интерфейсе.
- */
-class ChdConverter @Inject constructor() : Converter {
-    override val id = "chd"
-    override val labelRes = R.string.conv_chd
-    override val inputExtensions = setOf("iso", "cue", "gdi", "chd")
-    override val outputExtension = "chd"
-    override val available = false
+private fun chdError(context: Context, code: Int): Exception = when (code) {
+    ChdNative.ERR_CANCELLED -> CancellationException()
+    ChdNative.ERR_FORMAT -> IllegalArgumentException(context.getString(R.string.chd_err_format))
+    ChdNative.ERR_IO -> java.io.IOException(context.getString(R.string.chd_err_io))
+    else -> IllegalStateException(context.getString(R.string.chd_err_other, code))
+}
 
-    override suspend fun convert(input: File, output: File, onProgress: (Float) -> Unit) {
-        throw UnsupportedOperationException("CHD support is not implemented yet")
+private suspend fun progressListener(onProgress: (Float) -> Unit): ChdProgress {
+    val job = currentCoroutineContext()[Job]
+    return ChdProgress { done, total ->
+        if (total > 0) onProgress((done.toDouble() / total).toFloat().coerceIn(0f, 1f))
+        job?.isActive != false
     }
+}
+
+/** ISO → CHD (DVD/UMD, кодек zlib). */
+class IsoToChdConverter @Inject constructor(@ApplicationContext private val context: Context) : Converter {
+    override val id = "iso2chd"
+    override val labelRes = R.string.conv_iso_to_chd
+    override val inputExtensions = setOf("iso")
+    override val outputExtension = "chd"
+
+    override suspend fun convert(input: File, output: File, onProgress: (Float) -> Unit) =
+        withContext(Dispatchers.IO) {
+            val rc = ChdNative.createDvd(input.absolutePath, output.absolutePath, progressListener(onProgress))
+            if (rc != ChdNative.OK) throw chdError(context, rc)
+        }
+}
+
+/** CUE + BIN → CHD (CD, кодек cdzl). Секторы по 2352 байта: MODE1/2352, MODE2/2352, AUDIO. */
+class CueToChdConverter @Inject constructor(@ApplicationContext private val context: Context) : Converter {
+    override val id = "cue2chd"
+    override val labelRes = R.string.conv_cue_to_chd
+    override val inputExtensions = setOf("cue")
+    override val outputExtension = "chd"
+
+    override suspend fun convert(input: File, output: File, onProgress: (Float) -> Unit) =
+        withContext(Dispatchers.IO) {
+            val dir = input.absoluteFile.parentFile
+            fun resolve(name: String): File {
+                val plain = File(dir, name.replace('\\', '/'))
+                if (plain.isFile) return plain
+                // Регистр имён в CUE часто не совпадает с реальным.
+                val base = plain.name
+                return dir.listFiles()?.firstOrNull { it.isFile && it.name.equals(base, ignoreCase = true) }
+                    ?: throw java.io.FileNotFoundException(context.getString(R.string.chd_err_missing, base))
+            }
+            val tracks = try {
+                CueSheet.parse(input.readText()) { name ->
+                    val f = resolve(name)
+                    if (f.length() % 2352L != 0L) throw CueException(context.getString(R.string.chd_err_sector, f.name))
+                    (f.length() / 2352).toInt()
+                }
+            } catch (e: CueException) {
+                throw IllegalArgumentException(
+                    if (e.message?.startsWith("Unsupported") == true) context.getString(R.string.chd_err_mode, e.message) else e.message,
+                )
+            }
+            val rc = ChdNative.createCd(
+                paths = tracks.map { resolve(it.fileName).absolutePath }.toTypedArray(),
+                types = tracks.map { it.type }.toIntArray(),
+                offsets = tracks.map { it.offsetFrames }.toIntArray(),
+                counts = tracks.map { it.frameCount }.toIntArray(),
+                chd = output.absolutePath,
+                listener = progressListener(onProgress),
+            )
+            if (rc != ChdNative.OK) throw chdError(context, rc)
+        }
 }
 
 @Singleton
 class ConverterRegistry @Inject constructor(
     isoToCso: IsoToCsoConverter,
     csoToIso: CsoToIsoConverter,
-    chd: ChdConverter,
+    isoToChd: IsoToChdConverter,
+    cueToChd: CueToChdConverter,
 ) {
-    val all: List<Converter> = listOf(isoToCso, csoToIso, chd)
+    val all: List<Converter> = listOf(isoToCso, csoToIso, isoToChd, cueToChd)
 
     fun forExtension(ext: String): List<Converter> = all.filter { ext.lowercase() in it.inputExtensions }
 }
