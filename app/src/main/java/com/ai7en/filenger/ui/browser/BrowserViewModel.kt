@@ -14,6 +14,8 @@ import com.ai7en.filenger.core.fs.parentOf
 import com.ai7en.filenger.data.ActiveFs
 import com.ai7en.filenger.data.AppSettings
 import com.ai7en.filenger.data.FileResolver
+import com.ai7en.filenger.data.FileTransfers
+import com.ai7en.filenger.data.TaskManager
 import com.ai7en.filenger.data.FsSession
 import com.ai7en.filenger.data.SettingsRepository
 import com.ai7en.filenger.data.SortField
@@ -23,6 +25,9 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
@@ -45,6 +50,8 @@ data class BrowserState(
     val sortField: SortField = SortField.Name,
     val sortAscending: Boolean = true,
     val foldersFirst: Boolean = true,
+    val clipCount: Int = 0,
+    val clipMove: Boolean = false,
     @StringRes val message: Int? = null,
 )
 
@@ -53,6 +60,8 @@ class BrowserViewModel @Inject constructor(
     private val session: FsSession,
     private val settingsRepo: SettingsRepository,
     private val resolver: FileResolver,
+    private val transfers: FileTransfers,
+    tasks: TaskManager,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
 
@@ -74,6 +83,15 @@ class BrowserViewModel @Inject constructor(
                 _state.update { s -> s.copy(items = emptyList(), selected = emptySet(), error = null) }
                 load(it.startPath ?: it.root)
             }
+        }
+        viewModelScope.launch {
+            transfers.clip.collect { c ->
+                _state.update { it.copy(clipCount = c?.files?.size ?: 0, clipMove = c?.move ?: false) }
+            }
+        }
+        viewModelScope.launch {
+            // После завершения фоновой задачи (вставка, конвертация) обновляем папку.
+            tasks.state.map { it.finishedSeq }.distinctUntilChanged().drop(1).collect { refresh() }
         }
         viewModelScope.launch {
             settingsRepo.settings.collect { s ->
@@ -200,6 +218,20 @@ class BrowserViewModel @Inject constructor(
     fun toggleSelect(file: VFile) = _state.update {
         it.copy(selected = if (file.path in it.selected) it.selected - file.path else it.selected + file.path)
     }
+
+    fun copySelected(move: Boolean) {
+        val files = selectedFiles()
+        if (files.isEmpty()) return
+        transfers.set(active.fs, files, move && !active.fs.isReadOnly)
+        _state.update { it.copy(selected = emptySet()) }
+    }
+
+    fun paste() {
+        if (active.fs.isReadOnly) return
+        transfers.paste(active.fs, _state.value.path)
+    }
+
+    fun clearClip() = transfers.clear()
 
     fun clearMessage() = _state.update { it.copy(message = null) }
 

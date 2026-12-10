@@ -1,30 +1,29 @@
 package com.ai7en.filenger.ui.convert
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
+import com.ai7en.filenger.R
 import com.ai7en.filenger.core.convert.Converter
 import com.ai7en.filenger.core.convert.ConverterRegistry
+import com.ai7en.filenger.data.TaskManager
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
 
 data class ConverterState(
     val input: File? = null,
     val options: List<Converter> = emptyList(),
-    val running: Boolean = false,
-    val progress: Float = 0f,
-    val resultName: String? = null,
-    val error: String? = null,
 )
 
 @HiltViewModel
 class ConverterViewModel @Inject constructor(
     private val registry: ConverterRegistry,
+    private val tasks: TaskManager,
+    @ApplicationContext private val context: Context,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ConverterState())
@@ -36,18 +35,19 @@ class ConverterViewModel @Inject constructor(
         _state.value = ConverterState(input = file, options = registry.forExtension(file.extension))
     }
 
+    /** Конвертация идёт в фоне: диалог можно закрыть, прогресс виден в уведомлении и на панели задач. */
     fun run(converter: Converter) {
         val input = _state.value.input ?: return
-        if (_state.value.running || !converter.available) return
+        if (!converter.available) return
         val output = uniqueOutput(input, converter.outputExtension)
-        viewModelScope.launch {
-            _state.update { it.copy(running = true, progress = 0f, resultName = null, error = null) }
-            runCatching { converter.convert(input, output) { p -> _state.update { s -> s.copy(progress = p) } } }
-                .onSuccess { _state.update { it.copy(running = false, resultName = output.name) } }
-                .onFailure { e ->
-                    output.delete()
-                    _state.update { it.copy(running = false, error = e.message ?: e.toString()) }
-                }
+        tasks.submit(context.getString(R.string.task_convert, input.name)) {
+            detail(output.name)
+            try {
+                converter.convert(input, output) { progress(it) }
+            } catch (e: Throwable) {
+                output.delete()
+                throw e
+            }
         }
     }
 

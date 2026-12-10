@@ -96,6 +96,7 @@ fun FilengerRoot() {
         }
 
         if (currentRoute in navItems.map { it.route }) {
+            TaskBar(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 84.dp))
             GlassCard(
                 Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 12.dp),
                 shape = CircleShape,

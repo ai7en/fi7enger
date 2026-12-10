@@ -38,6 +38,9 @@ import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.ContentCut
+import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Audiotrack
 import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.Check
@@ -150,6 +153,14 @@ fun BrowserScreen(
     var optionsTarget by remember { mutableStateOf<VFile?>(null) }
     var convertPath by remember { mutableStateOf<String?>(null) }
 
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    // Без разрешения на уведомления фоновая задача всё равно работает, просто без прогресса в шторке.
+    val requestNotifications = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
     val legacyPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         hasAccess = hasStorageAccess(ctx)
         if (hasAccess) vm.refresh()
@@ -246,11 +257,33 @@ fun BrowserScreen(
                 if (state.selected.isNotEmpty()) {
                     SelectionBar(
                         count = state.selected.size,
+                        onCopy = { vm.copySelected(false) },
+                        onCut = { vm.copySelected(true) },
+                        showCut = !state.readOnly,
                         onRename = { renameTarget = vm.selectedFiles().singleOrNull() },
                         onArchive = { vm.archive(vm.selectedFiles()) },
                         onDelete = { deleteTargets = vm.selectedFiles() },
                     )
                 } else if (!state.readOnly) {
+                    if (state.clipCount > 0) {
+                        GlassCard(shape = CircleShape, strong = true, contentPadding = 0.dp) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Row(
+                                    Modifier.clip(CircleShape).clickable { requestNotifications(); vm.paste() }
+                                        .padding(start = 16.dp, end = 12.dp).height(48.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Icon(Icons.Rounded.ContentPaste, null)
+                                    Text(
+                                        stringResource(R.string.action_paste) + " (${state.clipCount})",
+                                        style = MaterialTheme.typography.labelLarge,
+                                    )
+                                }
+                                IconButton(vm::clearClip) { Icon(Icons.Rounded.Close, stringResource(R.string.clip_clear)) }
+                            }
+                        }
+                    }
                     GlassCard(
                         shape = CircleShape,
                         strong = true,
@@ -309,14 +342,14 @@ fun BrowserScreen(
                 }
             },
             onExtract = { optionsTarget = null; vm.extract(f) },
-            onConvert = { optionsTarget = null; convertPath = f.path },
+            onConvert = { optionsTarget = null; requestNotifications(); convertPath = f.path },
             onArchive = { optionsTarget = null; vm.archive(listOf(f)) },
             onRename = { optionsTarget = null; renameTarget = f },
             onDelete = { optionsTarget = null; deleteTargets = listOf(f) },
         )
     }
     convertPath?.let { path ->
-        ConvertDialog(path, onDismiss = { convertPath = null; vm.refresh() })
+        ConvertDialog(path, onDismiss = { convertPath = null })
     }
     state.message?.let {
         AlertDialog(
@@ -445,9 +478,19 @@ private fun FileRow(
 }
 
 @Composable
-private fun SelectionBar(count: Int, onRename: () -> Unit, onArchive: () -> Unit, onDelete: () -> Unit) {
+private fun SelectionBar(
+    count: Int,
+    onCopy: () -> Unit,
+    onCut: () -> Unit,
+    showCut: Boolean,
+    onRename: () -> Unit,
+    onArchive: () -> Unit,
+    onDelete: () -> Unit,
+) {
     GlassCard(shape = RoundedCornerShape(30.dp), strong = true, contentPadding = 6.dp) {
         Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onCopy) { Icon(Icons.Rounded.ContentCopy, stringResource(R.string.action_copy)) }
+            if (showCut) IconButton(onCut) { Icon(Icons.Rounded.ContentCut, stringResource(R.string.action_cut)) }
             if (count == 1) IconButton(onRename) { Icon(Icons.Rounded.DriveFileRenameOutline, stringResource(R.string.action_rename)) }
             IconButton(onArchive) { Icon(Icons.Rounded.FolderZip, stringResource(R.string.action_archive)) }
             IconButton(onDelete) { Icon(Icons.Rounded.Delete, stringResource(R.string.action_delete), tint = MaterialTheme.colorScheme.error) }

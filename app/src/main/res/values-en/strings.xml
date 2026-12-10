@@ -115,4 +115,17 @@
     <string name="chd_err_sector">%1$s is not a multiple of 2352 bytes — a raw image is required (MODE1/2352, MODE2/2352 or AUDIO)</string>
     <string name="chd_err_mode">Not supported: %1$s. Raw 2352-byte sectors are required.</string>
     <string name="storage_free">%1$s free of %2$s</string>
+    <string name="task_done">Done: %1$s</string>
+    <string name="task_cancelled">Cancelled: %1$s</string>
+    <string name="task_queued">Queued: %1$d</string>
+    <string name="task_move">Moving</string>
+    <string name="task_copy">Copying</string>
+    <string name="task_scanning">Counting files…</string>
+    <string name="task_into_itself">Cannot put the folder “%1$s” into itself</string>
+    <string name="task_convert">Converting: %1$s</string>
+    <string name="notif_channel">Background tasks</string>
+    <string name="action_copy">Copy</string>
+    <string name="action_cut">Cut</string>
+    <string name="action_paste">Paste</string>
+    <string name="clip_clear">Clear clipboard</string>
 </resources>

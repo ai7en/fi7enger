@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -33,7 +32,7 @@ fun ConvertDialog(path: String, onDismiss: () -> Unit, vm: ConverterViewModel = 
     val state by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(path) { vm.setInput(path) }
 
-    Dialog(onDismissRequest = { if (!state.running) onDismiss() }) {
+    Dialog(onDismissRequest = onDismiss) {
         Column(
             Modifier
                 .clip(RoundedCornerShape(28.dp))
@@ -59,17 +58,14 @@ fun ConvertDialog(path: String, onDismiss: () -> Unit, vm: ConverterViewModel = 
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Button(onClick = { vm.run(c) }, enabled = c.available && !state.running) {
+                    Button(onClick = { vm.run(c); onDismiss() }, enabled = c.available) {
                         Text(stringResource(R.string.action_convert))
                     }
                 }
             }
-            if (state.running) LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth())
-            state.resultName?.let { Text(stringResource(R.string.convert_done, it)) }
-            state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Spacer(Modifier.size(2.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onDismiss, enabled = !state.running) { Text(stringResource(R.string.action_close)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
             }
         }
     }
