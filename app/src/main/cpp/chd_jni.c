@@ -1,6 +1,7 @@
 #include <jni.h>
 #include <stdlib.h>
 #include "chd_writer.h"
+#include "chd_reader.h"
 
 typedef struct {
     JNIEnv *env;
@@ -84,5 +85,21 @@ Java_com_ai7en_filenger_core_convert_ChdNative_createCd(JNIEnv *env, jobject thi
     if (off) (*env)->ReleaseIntArrayElements(env, offsets, off, JNI_ABORT);
     if (cnt) (*env)->ReleaseIntArrayElements(env, counts, cnt, JNI_ABORT);
     free(tr); free(cstr); free(refs);
+    return rc;
+}
+
+JNIEXPORT jint JNICALL
+Java_com_ai7en_filenger_core_convert_ChdNative_extract(JNIEnv *env, jobject thiz, jstring chd, jstring base, jintArray kind, jobject listener) {
+    progress_ctx ctx;
+    const char *in, *out;
+    int rc, k = 0;
+    (void)thiz;
+    if (init_ctx(env, listener, &ctx)) return CHDW_ERR_ARGS;
+    in = (*env)->GetStringUTFChars(env, chd, NULL);
+    out = (*env)->GetStringUTFChars(env, base, NULL);
+    rc = (in && out) ? chdr_extract(in, out, &k, on_progress, &ctx) : CHDW_ERR_MEMORY;
+    if (in) (*env)->ReleaseStringUTFChars(env, chd, in);
+    if (out) (*env)->ReleaseStringUTFChars(env, base, out);
+    (*env)->SetIntArrayRegion(env, kind, 0, 1, &k);
     return rc;
 }

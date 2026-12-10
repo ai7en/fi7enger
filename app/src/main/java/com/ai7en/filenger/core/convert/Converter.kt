@@ -60,6 +60,8 @@ class CsoToIsoConverter @Inject constructor() : Converter {
 private fun chdError(context: Context, code: Int): Exception = when (code) {
     ChdNative.ERR_CANCELLED -> CancellationException()
     ChdNative.ERR_FORMAT -> IllegalArgumentException(context.getString(R.string.chd_err_format))
+    ChdNative.ERR_UNSUPPORTED -> IllegalArgumentException(context.getString(R.string.chd_err_unsupported))
+    ChdNative.ERR_CORRUPT -> IllegalStateException(context.getString(R.string.chd_err_corrupt))
     ChdNative.ERR_IO -> java.io.IOException(context.getString(R.string.chd_err_io))
     else -> IllegalStateException(context.getString(R.string.chd_err_other, code))
 }
@@ -127,14 +129,37 @@ class CueToChdConverter @Inject constructor(@ApplicationContext private val cont
         }
 }
 
+/** CHD → ISO (DVD/UMD) или BIN + CUE (CD). Результат кладётся рядом с исходным файлом. */
+class ChdToImageConverter @Inject constructor(@ApplicationContext private val context: Context) : Converter {
+    override val id = "chd2img"
+    override val labelRes = R.string.conv_chd_to_image
+    override val inputExtensions = setOf("chd")
+    override val outputExtension = "iso"
+
+    override suspend fun convert(input: File, output: File, onProgress: (Float) -> Unit) =
+        withContext(Dispatchers.IO) {
+            // Расширение выберет сам распаковщик (iso или bin+cue), поэтому проверяем занятость всех трёх имён.
+            val dir = output.parentFile
+            val stem = output.nameWithoutExtension
+            var base = File(dir, stem)
+            var n = 1
+            fun busy(b: File) = listOf("iso", "bin", "cue").any { File(b.path + "." + it).exists() }
+            while (busy(base)) base = File(dir, "$stem ($n)").also { n++ }
+            val kind = IntArray(1)
+            val rc = ChdNative.extract(input.absolutePath, base.absolutePath, kind, progressListener(onProgress))
+            if (rc != ChdNative.OK) throw chdError(context, rc)
+        }
+}
+
 @Singleton
 class ConverterRegistry @Inject constructor(
     isoToCso: IsoToCsoConverter,
     csoToIso: CsoToIsoConverter,
     isoToChd: IsoToChdConverter,
     cueToChd: CueToChdConverter,
+    chdToImage: ChdToImageConverter,
 ) {
-    val all: List<Converter> = listOf(isoToCso, csoToIso, isoToChd, cueToChd)
+    val all: List<Converter> = listOf(isoToCso, csoToIso, isoToChd, cueToChd, chdToImage)
 
     fun forExtension(ext: String): List<Converter> = all.filter { ext.lowercase() in it.inputExtensions }
 }

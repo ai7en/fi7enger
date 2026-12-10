@@ -14,6 +14,11 @@ object ChdNative {
     const val ERR_ZLIB = -4
     const val ERR_CANCELLED = -5
     const val ERR_FORMAT = -6
+    const val ERR_UNSUPPORTED = -7
+    const val ERR_CORRUPT = -8
+
+    const val KIND_ISO = 0
+    const val KIND_BIN_CUE = 1
 
     const val TRACK_AUDIO = 0
     const val TRACK_MODE1_RAW = 1
@@ -35,4 +40,7 @@ object ChdNative {
         chd: String,
         listener: ChdProgress?,
     ): Int
+
+    /** CHD → <base>.iso либо <base>.bin + <base>.cue. kind[0] получает KIND_*. */
+    external fun extract(chd: String, base: String, kind: IntArray, listener: ChdProgress?): Int
 }

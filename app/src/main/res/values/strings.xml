@@ -59,7 +59,7 @@
     <string name="convert_none">Для этого формата нет конвертеров</string>
     <string name="convert_unavailable">Скоро</string>
     <string name="convert_done">Готово: %1$s</string>
-    <string name="convert_formats">Поддерживаемые форматы: ISO ⇄ CSO, ISO → CHD, CUE/BIN → CHD.</string>
+    <string name="convert_formats">Поддерживаемые форматы: ISO ⇄ CSO, ISO/CUE+BIN ⇄ CHD.</string>
     <string name="conv_iso_to_cso">ISO → CSO</string>
     <string name="conv_cso_to_iso">CSO → ISO</string>
 
@@ -128,4 +128,7 @@
     <string name="action_cut">Вырезать</string>
     <string name="action_paste">Вставить</string>
     <string name="clip_clear">Очистить буфер</string>
+    <string name="conv_chd_to_image">CHD → ISO / BIN+CUE</string>
+    <string name="chd_err_unsupported">Этот CHD не поддерживается (например, GD-ROM Dreamcast)</string>
+    <string name="chd_err_corrupt">Файл CHD повреждён или неполный</string>
 </resources>

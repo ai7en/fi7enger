@@ -59,7 +59,7 @@
     <string name="convert_none">No converters for this format</string>
     <string name="convert_unavailable">Coming soon</string>
     <string name="convert_done">Done: %1$s</string>
-    <string name="convert_formats">Supported formats: ISO ⇄ CSO, ISO → CHD, CUE/BIN → CHD.</string>
+    <string name="convert_formats">Supported formats: ISO ⇄ CSO, ISO/CUE+BIN ⇄ CHD.</string>
     <string name="conv_iso_to_cso">ISO → CSO</string>
     <string name="conv_cso_to_iso">CSO → ISO</string>
 
@@ -128,4 +128,7 @@
     <string name="action_cut">Cut</string>
     <string name="action_paste">Paste</string>
     <string name="clip_clear">Clear clipboard</string>
+    <string name="conv_chd_to_image">CHD → ISO / BIN+CUE</string>
+    <string name="chd_err_unsupported">This CHD is not supported (for example, Dreamcast GD-ROM)</string>
+    <string name="chd_err_corrupt">The CHD file is damaged or incomplete</string>
 </resources>
