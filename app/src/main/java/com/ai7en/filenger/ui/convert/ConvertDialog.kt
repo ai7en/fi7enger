@@ -21,7 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
+import com.ai7en.filenger.ui.components.GlassDialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ai7en.filenger.R
@@ -32,12 +32,9 @@ fun ConvertDialog(path: String, onDismiss: () -> Unit, vm: ConverterViewModel = 
     val state by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(path) { vm.setInput(path) }
 
-    Dialog(onDismissRequest = onDismiss) {
+    GlassDialog(onDismiss) {
         Column(
-            Modifier
-                .clip(RoundedCornerShape(28.dp))
-                .background(MaterialTheme.colorScheme.surface)
-                .padding(20.dp),
+            Modifier.padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(stringResource(R.string.convert_title), style = MaterialTheme.typography.titleLarge)

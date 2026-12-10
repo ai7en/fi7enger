@@ -26,7 +26,6 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Lan
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -50,7 +49,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ai7en.filenger.R
 import com.ai7en.filenger.data.ConnType
 import com.ai7en.filenger.data.ConnectionEntity
+import com.ai7en.filenger.ui.components.GlassAlertDialog
 import com.ai7en.filenger.ui.components.GlassCard
+import com.ai7en.filenger.ui.components.GlassDialog
 
 @Composable
 fun NetworkScreen(onConnected: () -> Unit, vm: NetworkViewModel = hiltViewModel()) {
@@ -142,7 +143,7 @@ fun NetworkScreen(onConnected: () -> Unit, vm: NetworkViewModel = hiltViewModel(
         )
     }
     error?.let {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = vm::dismissError,
             text = { Text(it) },
             confirmButton = { TextButton(vm::dismissError) { Text(stringResource(R.string.action_ok)) } },
@@ -167,7 +168,7 @@ private fun ConnectionDialog(initial: ConnectionEntity, onDismiss: () -> Unit, o
     var share by remember { mutableStateOf(initial.share) }
     var domain by remember { mutableStateOf(initial.domain) }
 
-    AlertDialog(
+    GlassAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.network_new)) },
         text = {

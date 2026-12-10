@@ -57,7 +57,6 @@ import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Unarchive
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -100,7 +99,9 @@ import com.ai7en.filenger.core.fs.VFile
 import com.ai7en.filenger.core.fs.kind
 import com.ai7en.filenger.data.SortField
 import com.ai7en.filenger.data.TabInfo
+import com.ai7en.filenger.ui.components.GlassAlertDialog
 import com.ai7en.filenger.ui.components.GlassCard
+import com.ai7en.filenger.ui.components.GlassDialog
 import com.ai7en.filenger.ui.components.StatusBarGlass
 import com.ai7en.filenger.ui.components.glassSource
 import com.ai7en.filenger.ui.convert.ConvertDialog
@@ -312,7 +313,7 @@ fun BrowserScreen(
         )
     }
     deleteTargets?.let { targets ->
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { deleteTargets = null },
             text = { Text(stringResource(R.string.files_delete_confirm, targets.size)) },
             confirmButton = {
@@ -352,14 +353,14 @@ fun BrowserScreen(
         ConvertDialog(path, onDismiss = { convertPath = null })
     }
     state.message?.let {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = vm::clearMessage,
             text = { Text(stringResource(it)) },
             confirmButton = { TextButton(vm::clearMessage) { Text(stringResource(R.string.action_ok)) } },
         )
     }
     state.dialogError?.let {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = vm::clearDialogError,
             text = { Text(it) },
             confirmButton = { TextButton(vm::clearDialogError) { Text(stringResource(R.string.action_ok)) } },
@@ -516,13 +517,8 @@ private fun FileOptionsDialog(
     onRename: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            Modifier
-                .clip(RoundedCornerShape(28.dp))
-                .background(MaterialTheme.colorScheme.surface)
-                .padding(vertical = 12.dp),
-        ) {
+    GlassDialog(onDismiss) {
+        Column(Modifier.padding(vertical = 12.dp)) {
             Text(
                 file.name,
                 style = MaterialTheme.typography.titleMedium,
@@ -570,7 +566,7 @@ private fun PermissionCard(modifier: Modifier = Modifier, onGrant: () -> Unit) {
 @Composable
 fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     var text by remember { mutableStateOf(initial) }
-    AlertDialog(
+    GlassAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { OutlinedTextField(text, { text = it }, singleLine = true) },
