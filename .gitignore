@@ -9,3 +9,5 @@ build/
 .cxx/
 *.keystore
 *.jks
+# Публичный debug-ключ: нужен, чтобы сборки из CI обновлялись поверх друг друга.
+!app/debug.keystore

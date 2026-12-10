@@ -12,9 +12,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -24,8 +22,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -51,27 +51,48 @@ fun Modifier.glassSource(): Modifier {
     return this.hazeSource(state)
 }
 
-private fun Modifier.blob(color: Color, size: Dp): Modifier =
-    this.size(size)
-        .then(if (blurSupported) Modifier.blur(70.dp) else Modifier)
-        .background(Brush.radialGradient(listOf(color.copy(alpha = 0.75f), Color.Transparent)), CircleShape)
+/**
+ * Рисует мягкое цветное пятно радиальным градиентом сразу на весь холст.
+ * Размытие слоя (Modifier.blur) здесь не нужно: градиент и так плавно уходит в прозрачность,
+ * а блюр по границам слоя давал на фоне прямоугольные «ступеньки».
+ */
+private fun DrawScope.blob(color: Color, center: Offset, radius: Float) {
+    drawCircle(
+        brush = Brush.radialGradient(
+            colorStops = arrayOf(
+                0f to color.copy(alpha = 0.80f),
+                0.35f to color.copy(alpha = 0.45f),
+                0.70f to color.copy(alpha = 0.14f),
+                1f to Color.Transparent,
+            ),
+            center = center,
+            radius = radius,
+        ),
+        radius = radius,
+        center = center,
+    )
+}
 
 /** Mesh-фон: цветные пятна на подложке, одновременно источник размытия для стеклянных карточек. */
 @Composable
 fun GlassBackground(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val glass = LocalGlass.current
     val hazeState = remember { HazeState() }
+    val base = MaterialTheme.colorScheme.background
     CompositionLocalProvider(LocalHazeState provides hazeState) {
         Box(modifier.fillMaxSize()) {
             Box(
                 Modifier.fillMaxSize()
                     .hazeSource(hazeState)
-                    .background(MaterialTheme.colorScheme.background),
-            ) {
-                Box(Modifier.align(Alignment.TopStart).offset((-90).dp, (-50).dp).blob(glass.blobs[0], 360.dp))
-                Box(Modifier.align(Alignment.CenterEnd).offset(100.dp, (-60).dp).blob(glass.blobs[1], 320.dp))
-                Box(Modifier.align(Alignment.BottomStart).offset((-70).dp, 60.dp).blob(glass.blobs[2], 340.dp))
-            }
+                    .background(base)
+                    .drawBehind {
+                        val w = size.width
+                        val h = size.height
+                        blob(glass.blobs[0], Offset(w * 0.08f, h * 0.10f), w * 0.95f)
+                        blob(glass.blobs[1], Offset(w * 0.98f, h * 0.45f), w * 0.85f)
+                        blob(glass.blobs[2], Offset(w * 0.05f, h * 0.92f), w * 0.95f)
+                    },
+            )
             content()
         }
     }
@@ -98,10 +119,17 @@ fun GlassCard(
     val fill = if (strong) glass.fillStrong else glass.fill
     val background = MaterialTheme.colorScheme.background
 
-    var m = modifier
-        .shadow(10.dp, shape, ambientColor = glass.shadow, spotColor = glass.shadow)
-        .clip(shape)
-    m = if (blur && hazeState != null && blurSupported) {
+    val useBlur = blur && hazeState != null && blurSupported
+
+    // Платформенная тень просвечивает сквозь полупрозрачную заливку и рисует внутри карточки
+    // прямоугольную полосу. Под блюром лежит непрозрачная подложка, и тень не видна,
+    // поэтому тень оставляем только там, а у обычных строк её нет.
+    var m = if (useBlur) {
+        modifier.shadow(10.dp, shape, ambientColor = glass.shadow, spotColor = glass.shadow)
+    } else {
+        modifier
+    }.clip(shape)
+    m = if (useBlur && hazeState != null) {
         m.hazeEffect(
             state = hazeState,
             style = HazeStyle(

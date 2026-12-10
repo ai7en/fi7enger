@@ -8,15 +8,30 @@ plugins {
 
 android {
     namespace = "com.ai7en.filenger"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.ai7en.filenger"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
-        resourceConfigurations += listOf("ru", "en")
+        // В CI versionCode растёт с каждым запуском, чтобы новая сборка ставилась как обновление.
+        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+        versionName = "0.2.0"
+    }
+
+    androidResources {
+        localeFilters += listOf("ru", "en")
+    }
+
+    signingConfigs {
+        // Фиксированный debug-ключ в репозитории: без него каждая CI-сборка подписана новым
+        // случайным ключом, и Android отказывается обновлять приложение поверх предыдущей версии.
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
 
     buildTypes {
@@ -32,9 +47,6 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-    }
-    kotlinOptions {
-        jvmTarget = "17"
     }
 
     buildFeatures {
@@ -52,6 +64,12 @@ android {
                 "META-INF/*.kotlin_module",
             )
         }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 
@@ -87,7 +105,7 @@ dependencies {
 
     implementation(libs.commons.compress)
     implementation(libs.xz)
-    implementation(libs.junrar)
+    implementation(libs.libarchive)
 
     implementation(libs.haze)
     implementation(libs.androidx.datastore.preferences)

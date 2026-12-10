@@ -1,3 +1,4 @@
 -dontwarn javax.naming.**
 -dontwarn org.ietf.jgss.**
 -dontwarn org.slf4j.**
+-keep class me.zhanghai.android.libarchive.** { *; }

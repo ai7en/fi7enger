@@ -1,6 +1,5 @@
 package com.ai7en.filenger.core.archive
 
-import com.github.junrar.Archive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.apache.commons.compress.archivers.sevenz.SevenZFile
@@ -25,7 +24,7 @@ data class ArchiveEntryInfo(
     val modified: Long,
 )
 
-/** Чтение ZIP / 7z / RAR (v4) / TAR / TAR.GZ, создание ZIP. */
+/** Чтение ZIP / 7z / RAR (v4 и v5) / TAR / TAR.GZ, создание ZIP. */
 object ArchiveManager {
 
     enum class Format { Zip, SevenZ, Rar, Tar, TarGz }
@@ -75,9 +74,7 @@ object ArchiveManager {
                     add(e.name, e.isDirectory, e.size, if (e.hasLastModifiedDate) e.lastModifiedDate.time else 0L)
                 }
             }
-            Format.Rar -> Archive(src).use { rar ->
-                for (h in rar.fileHeaders) add(h.fileName, h.isDirectory, h.fullUnpackSize, h.getMTime()?.time ?: 0L)
-            }
+            Format.Rar -> out += RarReader.list(src)
             Format.Tar -> src.inputStream().buffered().use { listTar(it, ::add) }
             Format.TarGz -> GzipCompressorInputStream(BufferedInputStream(src.inputStream()))
                 .use { listTar(it, ::add) }
@@ -120,11 +117,7 @@ object ArchiveManager {
                 }
                 throw IOException("Entry not found: $rawName")
             }
-            Format.Rar -> Archive(src).use { rar ->
-                val header = rar.fileHeaders.firstOrNull { it.fileName == rawName }
-                    ?: throw IOException("Entry not found: $rawName")
-                dest.outputStream().buffered().use { rar.extractFile(header, it) }
-            }
+            Format.Rar -> RarReader.extractEntry(src, rawName, dest)
             Format.Tar -> src.inputStream().buffered().use { extractTarEntry(it, rawName, dest) }
             Format.TarGz -> GzipCompressorInputStream(BufferedInputStream(src.inputStream()))
                 .use { extractTarEntry(it, rawName, dest) }
@@ -199,16 +192,7 @@ object ArchiveManager {
     }
 
     private fun extractRar(src: File, dest: File) {
-        Archive(src).use { rar ->
-            for (h in rar.fileHeaders) {
-                val target = safeTarget(dest, h.fileName)
-                if (h.isDirectory) target.mkdirs()
-                else {
-                    target.parentFile?.mkdirs()
-                    target.outputStream().buffered().use { rar.extractFile(h, it) }
-                }
-            }
-        }
+        RarReader.extractAll(src) { safeTarget(dest, it) }
     }
 
     private fun extractTar(input: InputStream, dest: File) {
