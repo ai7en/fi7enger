@@ -6,13 +6,12 @@
 #include <stdlib.h>
 #include <string.h>
 #include <zlib.h>
+#include <libchdr/cdrom.h>
 
 #define HEADER_SIZE 124
 #define CD_FRAME 2448
 #define CD_MAIN 2352
 #define CD_SUB 96
-#define CD_FRAMES_PER_HUNK 8
-#define CD_TRACK_PADDING 4
 #define DVD_UNIT 2048
 #define DVD_HUNK (DVD_UNIT * 8)
 
@@ -22,6 +21,7 @@
 
 #define COMP_TYPE_0 0
 #define COMP_NONE 4
+#define COMP_SELF 5
 
 /* ---------- SHA-1 ---------- */
 typedef struct { uint32_t h[5]; uint64_t len; uint8_t buf[64]; uint32_t used; } sha1_ctx;
@@ -124,6 +124,9 @@ typedef struct {
     uint64_t firstoffs, curoffs;
     sha1_ctx raw;
     uint64_t rawleft;
+    uint8_t *hashes;   /* SHA-1 каждого блока, для поиска одинаковых */
+    uint32_t *table;   /* хэш-таблица: номер блока + 1 */
+    uint32_t table_mask;
 } writer;
 
 typedef struct { uint8_t tag[4]; uint32_t len; uint8_t *data; } meta_entry;
@@ -162,6 +165,25 @@ static int emit_hunk_raw(writer *w, const uint8_t *hunk, uint32_t idx, size_t ha
     return 0;
 }
 
+/* Ищет блок с теми же данными. Возвращает его номер или -1 (тогда блок запоминается как новый). */
+static long dedup_find(writer *w, uint32_t idx, const uint8_t *hunk) {
+    sha1_ctx c;
+    uint8_t *h = w->hashes + (size_t)idx * 20;
+    uint32_t slot;
+    sha1_init(&c); sha1_update(&c, hunk, w->hunkbytes); sha1_final(&c, h);
+    slot = ((uint32_t)h[0] | ((uint32_t)h[1] << 8) | ((uint32_t)h[2] << 16) | ((uint32_t)h[3] << 24)) & w->table_mask;
+    for (;;) {
+        uint32_t e = w->table[slot];
+        if (e == 0) { w->table[slot] = idx + 1; return -1; }
+        if (memcmp(w->hashes + (size_t)(e - 1) * 20, h, 20) == 0) return (long)(e - 1);
+        slot = (slot + 1) & w->table_mask;
+    }
+}
+
+static void store_self(writer *w, uint32_t idx, uint32_t ref) {
+    w->types[idx] = COMP_SELF; w->lens[idx] = ref; w->crcs[idx] = 0;
+}
+
 static int store_hunk(writer *w, uint32_t idx, const uint8_t *hunk, const uint8_t *comp, long complen) {
     w->crcs[idx] = crc16(hunk, w->hunkbytes);
     if (comp && complen > 0 && (uint32_t)complen < w->hunkbytes) {
@@ -190,12 +212,13 @@ static int finish(writer *w, const meta_entry *metas, int nmeta, uint64_t meta_o
     int rc = CHDW_ERR_MEMORY;
 
     for (i = 0; i < w->hunkcount; i++) if (w->types[i] == COMP_TYPE_0 && w->lens[i] > maxlen) maxlen = w->lens[i];
+    (void)0;
     lengthbits = bits_for(maxlen);
     selfbits = bits_for(w->hunkcount);
     parentbits = bits_for(w->logicalbytes / w->unitbytes);
 
     rawmap = (uint8_t *)malloc((size_t)w->hunkcount * 12);
-    mapcap = 16 + (size_t)w->hunkcount * (4 + 16 + lengthbits + 8) / 8 + 64;
+    mapcap = 16 + (size_t)w->hunkcount * (4 + 16 + (lengthbits > selfbits ? lengthbits : selfbits) + 8) / 8 + 64;
     mapbits = (uint8_t *)malloc(mapcap);
     if (!rawmap || !mapbits) goto done;
 
@@ -204,6 +227,12 @@ static int finish(writer *w, const meta_entry *metas, int nmeta, uint64_t meta_o
         for (i = 0; i < w->hunkcount; i++) {
             uint8_t *e = rawmap + (size_t)i * 12;
             e[0] = w->types[i];
+            if (w->types[i] == COMP_SELF) { /* ссылка на другой блок: длины и CRC нет, в смещении — номер блока */
+                e[1] = e[2] = e[3] = 0;
+                put48(e + 4, w->lens[i]);
+                e[10] = e[11] = 0;
+                continue;
+            }
             e[1] = (uint8_t)(w->lens[i] >> 16); e[2] = (uint8_t)(w->lens[i] >> 8); e[3] = (uint8_t)w->lens[i];
             put48(e + 4, off);
             e[10] = (uint8_t)(w->crcs[i] >> 8); e[11] = (uint8_t)w->crcs[i];
@@ -220,6 +249,8 @@ static int finish(writer *w, const meta_entry *metas, int nmeta, uint64_t meta_o
     for (i = 0; i < w->hunkcount; i++) {
         if (w->types[i] == COMP_TYPE_0) {
             if (bw_put(&bw, w->lens[i], (int)lengthbits) || bw_put(&bw, w->crcs[i], 16)) goto done;
+        } else if (w->types[i] == COMP_SELF) {
+            if (bw_put(&bw, w->lens[i], (int)selfbits)) goto done;
         } else {
             if (bw_put(&bw, w->crcs[i], 16)) goto done;
         }
@@ -298,7 +329,14 @@ static int writer_open(writer *w, const char *path, uint32_t codec, uint32_t hun
     w->types = (uint8_t *)malloc(w->hunkcount);
     w->lens = (uint32_t *)malloc((size_t)w->hunkcount * 4);
     w->crcs = (uint16_t *)malloc((size_t)w->hunkcount * 2);
-    if (!w->types || !w->lens || !w->crcs) return CHDW_ERR_MEMORY;
+    {
+        uint32_t size = 16;
+        while (size < w->hunkcount * 2u) size <<= 1;
+        w->table_mask = size - 1;
+        w->table = (uint32_t *)calloc(size, 4);
+        w->hashes = (uint8_t *)malloc((size_t)w->hunkcount * 20);
+    }
+    if (!w->types || !w->lens || !w->crcs || !w->table || !w->hashes) return CHDW_ERR_MEMORY;
     w->out = fopen(path, "wb");
     if (!w->out) return CHDW_ERR_IO;
     memset(zero, 0, sizeof zero);
@@ -312,7 +350,7 @@ static int writer_open(writer *w, const char *path, uint32_t codec, uint32_t hun
 
 static void writer_close(writer *w) {
     if (w->out) fclose(w->out);
-    free(w->types); free(w->lens); free(w->crcs);
+    free(w->types); free(w->lens); free(w->crcs); free(w->table); free(w->hashes);
 }
 
 /* ---------- DVD / ISO ---------- */
@@ -350,9 +388,16 @@ int chdw_create_dvd(const char *iso_path, const char *chd_path, chdw_progress_fn
         got = fread(hunk, 1, want, in);
         if (got != want) { rc = CHDW_ERR_IO; goto done; }
         emit_hunk_raw(&w, hunk, i, want);
-        clen = deflate_buf(&df, hunk, DVD_HUNK, comp, DVD_HUNK + 1024);
-        rc = store_hunk(&w, i, hunk, clen > 0 ? comp : NULL, clen);
-        if (rc != CHDW_OK) goto done;
+        {
+            long same = dedup_find(&w, i, hunk);
+            if (same >= 0) {
+                store_self(&w, i, (uint32_t)same);
+            } else {
+                clen = deflate_buf(&df, hunk, DVD_HUNK, comp, DVD_HUNK + 1024);
+                rc = store_hunk(&w, i, hunk, clen > 0 ? comp : NULL, clen);
+                if (rc != CHDW_OK) goto done;
+            }
+        }
         done += want;
         if (cb && !cb(user, done, size)) { rc = CHDW_ERR_CANCELLED; goto done; }
     }
@@ -381,6 +426,8 @@ int chdw_create_cd(const chdw_track *tracks, int count, const char *chd_path, ch
     uint8_t *hunk = NULL, *base = NULL, *sub = NULL, *cbase = NULL, *csub = NULL, *comp = NULL;
     uint64_t total_frames = 0, frame_no = 0, meta_off = 0;
     uint32_t i;
+    uint8_t ecc_bits;
+    static const uint8_t sync_header[12] = {0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x00};
     int t, rc = CHDW_OK, opened = 0, nmeta = 0;
     const size_t base_bytes = (size_t)CD_FRAMES_PER_HUNK * CD_MAIN;
     const size_t sub_bytes = (size_t)CD_FRAMES_PER_HUNK * CD_SUB;
@@ -459,6 +506,20 @@ int chdw_create_cd(const chdw_track *tracks, int count, const char *chd_path, ch
             memset(hunk + (size_t)f * CD_FRAME + CD_MAIN, 0, CD_SUB);
         }
         emit_hunk_raw(&w, hunk, i, hunk_bytes);
+        {
+            long same = dedup_find(&w, i, hunk);
+            if (same >= 0) { store_self(&w, i, (uint32_t)same); goto hunk_done; }
+        }
+        /* Секторы с верной синхронизацией и ECC хранятся без них: декодер восстановит. */
+        ecc_bits = 0;
+        for (f = 0; f < CD_FRAMES_PER_HUNK; f++) {
+            uint8_t *sec = base + (size_t)f * CD_MAIN;
+            if (memcmp(sec, sync_header, 12) == 0 && ecc_verify(sec)) {
+                ecc_bits |= (uint8_t)(1u << f);
+                memset(sec, 0, 12);
+                ecc_clear(sec);
+            }
+        }
         lb = deflate_buf(&df, base, base_bytes, cbase, base_bytes + 1024);
         ls = deflate_buf(&df, sub, sub_bytes, csub, sub_bytes + 1024);
         if (lb < 0 || ls < 0 || lb > 65535) {
@@ -466,11 +527,12 @@ int chdw_create_cd(const chdw_track *tracks, int count, const char *chd_path, ch
         } else {
             /* ECC-битмап (1 байт, нули) + длина основной части (2 байта) + основная + subcode */
             clen = 1 + 2 + (size_t)lb + (size_t)ls;
-            comp[0] = 0; comp[1] = (uint8_t)(lb >> 8); comp[2] = (uint8_t)lb;
+            comp[0] = ecc_bits; comp[1] = (uint8_t)(lb >> 8); comp[2] = (uint8_t)lb;
             memcpy(comp + 3, cbase, (size_t)lb);
             memcpy(comp + 3 + lb, csub, (size_t)ls);
             rc = store_hunk(&w, i, hunk, comp, (long)clen);
         }
+hunk_done:
         if (rc != CHDW_OK) goto done;
         if (cb && !cb(user, (uint64_t)(i + 1) * hunk_bytes > w.logicalbytes ? w.logicalbytes : (uint64_t)(i + 1) * hunk_bytes, w.logicalbytes)) {
             rc = CHDW_ERR_CANCELLED; goto done;
