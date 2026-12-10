@@ -11,6 +11,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import com.ai7en.filenger.ui.components.StatusBarGlass
+import com.ai7en.filenger.ui.components.glassSource
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -55,26 +59,26 @@ fun NetworkScreen(onConnected: () -> Unit, vm: NetworkViewModel = hiltViewModel(
     val error by vm.error.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<ConnectionEntity?>(null) }
 
+    val density = LocalDensity.current
+    var topBarHeight by remember { mutableStateOf(0.dp) }
+
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)) {
-            Spacer(Modifier.size(8.dp))
-            GlassCard(Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.network_title), style = MaterialTheme.typography.titleLarge)
+        val listTop = topBarHeight + 8.dp
+        if (connections.isEmpty()) {
+            GlassCard(Modifier.fillMaxWidth().padding(top = listTop).padding(horizontal = 16.dp)) {
+                Text(stringResource(R.string.network_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Spacer(Modifier.size(12.dp))
-            if (connections.isEmpty()) {
-                GlassCard(Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.network_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            } else {
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(bottom = 180.dp),
-                ) {
-                    items(connections, key = { it.id }) { c ->
+        } else {
+            LazyColumn(
+                Modifier.fillMaxSize().glassSource(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = listTop, bottom = 180.dp),
+            ) {
+                items(connections, key = { it.id }) { c ->
                         GlassCard(
                             Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(22.dp),
+                            blur = false,
                             onClick = { vm.connect(c, onConnected) },
                             onLongClick = { editing = c },
                             contentPadding = 12.dp,
@@ -101,8 +105,21 @@ fun NetworkScreen(onConnected: () -> Unit, vm: NetworkViewModel = hiltViewModel(
                                 }
                             }
                         }
-                    }
                 }
+            }
+        }
+
+        StatusBarGlass(Modifier.align(Alignment.TopCenter))
+        Column(
+            Modifier
+                .align(Alignment.TopCenter)
+                .onSizeChanged { topBarHeight = with(density) { it.height.toDp() } }
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp),
+        ) {
+            Spacer(Modifier.size(8.dp))
+            GlassCard(Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.network_title), style = MaterialTheme.typography.titleLarge)
             }
         }
 

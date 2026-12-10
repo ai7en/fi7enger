@@ -52,7 +52,7 @@ class NetworkViewModel @Inject constructor(
                 }
                 fs!!.list("/")
             }.onSuccess {
-                session.use(fs!!, "/", entity.name)
+                session.openTab(fs!!, "/", entity.name)
                 onConnected()
             }.onFailure {
                 runCatching { fs?.close() }

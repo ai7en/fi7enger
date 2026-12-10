@@ -105,4 +105,6 @@
     <string name="palette_rose">Rose</string>
     <string name="palette_mono">Mono</string>
     <string name="palette_dynamic">Material You</string>
+    <string name="tab_new">New tab</string>
+    <string name="tab_close">Close tab</string>
 </resources>

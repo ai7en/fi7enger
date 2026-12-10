@@ -11,6 +11,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
@@ -165,4 +170,29 @@ fun GlassPill(
             .padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) { content() }
+}
+
+/** Матовая полоса под системной строкой состояния: список уходит под неё, а значки остаются читаемыми. */
+@Composable
+fun StatusBarGlass(modifier: Modifier = Modifier) {
+    val hazeState = LocalHazeState.current
+    val glass = LocalGlass.current
+    val background = MaterialTheme.colorScheme.background
+    val height = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val base = modifier.fillMaxWidth().height(height)
+    Box(
+        if (hazeState != null && blurSupported) {
+            base.hazeEffect(
+                state = hazeState,
+                style = HazeStyle(
+                    backgroundColor = background,
+                    tint = HazeTint(glass.fillStrong),
+                    blurRadius = 24.dp,
+                    noiseFactor = 0.04f,
+                ),
+            )
+        } else {
+            base.background(background.copy(alpha = 0.9f))
+        },
+    )
 }

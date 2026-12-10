@@ -17,6 +17,7 @@ import com.ai7en.filenger.data.FileResolver
 import com.ai7en.filenger.data.FsSession
 import com.ai7en.filenger.data.SettingsRepository
 import com.ai7en.filenger.data.SortField
+import com.ai7en.filenger.data.TabInfo
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,7 +59,10 @@ class BrowserViewModel @Inject constructor(
     private val _state = MutableStateFlow(BrowserState())
     val state: StateFlow<BrowserState> = _state.asStateFlow()
 
+    val tabs: StateFlow<List<TabInfo>> = session.tabList
+
     private var active: ActiveFs = session.current.value
+    private var loadSeq = 0
     private var raw: List<VFile> = emptyList()
     private var settings = AppSettings()
 
@@ -66,6 +70,8 @@ class BrowserViewModel @Inject constructor(
         viewModelScope.launch {
             session.current.collect {
                 active = it
+                raw = emptyList()
+                _state.update { s -> s.copy(items = emptyList(), selected = emptySet(), error = null) }
                 load(it.startPath ?: it.root)
             }
         }
@@ -109,27 +115,38 @@ class BrowserViewModel @Inject constructor(
 
     fun refresh() = load(_state.value.path.ifEmpty { active.root })
 
+    fun selectTab(id: Long) = session.selectTab(id)
+
+    fun newTab() = session.newLocalTab()
+
+    fun closeTab(id: Long) = session.closeTab(id)
+
     private fun load(path: String) {
+        val seq = ++loadSeq
+        val target = active
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null) }
-            runCatching { active.fs.list(path) }
+            runCatching { target.fs.list(path) }
                 .onSuccess { list ->
+                    if (seq != loadSeq) return@onSuccess
                     raw = list
+                    session.setPath(target.tabId, path)
                     _state.update {
                         it.copy(
                             path = path,
                             items = sorted(list),
                             loading = false,
                             selected = emptySet(),
-                            label = active.label,
-                            isLocal = active.fs.isLocal,
-                            readOnly = active.fs.isReadOnly,
-                            nested = active.nested,
-                            atRoot = path.trimEnd('/') == active.root.trimEnd('/'),
+                            label = target.label,
+                            isLocal = target.fs.isLocal,
+                            readOnly = target.fs.isReadOnly,
+                            nested = target.nested,
+                            atRoot = path.trimEnd('/') == target.root.trimEnd('/'),
                         )
                     }
                 }
                 .onFailure { e ->
+                    if (seq != loadSeq) return@onFailure
                     _state.update { it.copy(loading = false, error = e.message ?: e.toString()) }
                 }
         }

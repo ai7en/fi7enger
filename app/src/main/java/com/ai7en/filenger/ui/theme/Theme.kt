@@ -4,6 +4,7 @@ import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -114,7 +115,9 @@ fun FilengerTheme(settings: AppSettings, content: @Composable () -> Unit) {
             colorScheme = scheme,
             typography = Typography(),
             shapes = FilengerShapes,
-            content = content,
-        )
+        ) {
+            // Без Surface цвет контента по умолчанию чёрный: на тёмном фоне текст и значки не читались.
+            CompositionLocalProvider(LocalContentColor provides scheme.onBackground, content = content)
+        }
     }
 }

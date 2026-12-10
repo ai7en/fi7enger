@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -34,6 +36,8 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Audiotrack
 import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.Check
@@ -73,7 +77,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -89,7 +95,9 @@ import com.ai7en.filenger.core.fs.FileKind
 import com.ai7en.filenger.core.fs.VFile
 import com.ai7en.filenger.core.fs.kind
 import com.ai7en.filenger.data.SortField
+import com.ai7en.filenger.data.TabInfo
 import com.ai7en.filenger.ui.components.GlassCard
+import com.ai7en.filenger.ui.components.StatusBarGlass
 import com.ai7en.filenger.ui.components.glassSource
 import com.ai7en.filenger.ui.convert.ConvertDialog
 import com.ai7en.filenger.ui.openWith
@@ -169,49 +177,63 @@ fun BrowserScreen(
         }
     }
 
-    Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)) {
-            Spacer(Modifier.size(8.dp))
-            HeaderCard(state, vm::up, vm::refresh, vm::setSort, vm::toggleFoldersFirst)
-            Spacer(Modifier.size(12.dp))
+    val density = LocalDensity.current
+    var topBarHeight by remember { mutableStateOf(0.dp) }
+    val tabs by vm.tabs.collectAsStateWithLifecycle()
 
-            when {
-                needsPermission -> PermissionCard {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                        ctx.startActivity(
-                            Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${ctx.packageName}")),
-                        )
-                    } else {
-                        legacyPermission.launch(
-                            arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE),
-                        )
-                    }
-                }
-                state.error != null -> GlassCard(Modifier.fillMaxWidth()) {
-                    Text(state.error ?: "", color = MaterialTheme.colorScheme.error)
-                }
-                state.items.isEmpty() && !state.loading -> GlassCard(Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.files_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                else -> LazyColumn(
-                    Modifier.weight(1f).glassSource(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(bottom = 180.dp),
-                ) {
-                    items(state.items, key = { it.path }) { file ->
-                        FileRow(
-                            file = file,
-                            showThumbnail = state.isLocal,
-                            selected = file.path in state.selected,
-                            onClick = {
-                                if (state.selected.isNotEmpty()) vm.toggleSelect(file) else openFile(file)
-                            },
-                            onLongClick = { if (state.readOnly) optionsTarget = file else vm.toggleSelect(file) },
-                            onMore = { optionsTarget = file },
-                        )
-                    }
+    Box(Modifier.fillMaxSize()) {
+        val listTop = topBarHeight + 8.dp
+        when {
+            needsPermission -> PermissionCard(Modifier.padding(top = listTop).padding(horizontal = 16.dp)) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    ctx.startActivity(
+                        Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${ctx.packageName}")),
+                    )
+                } else {
+                    legacyPermission.launch(
+                        arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE),
+                    )
                 }
             }
+            state.error != null -> GlassCard(Modifier.fillMaxWidth().padding(top = listTop).padding(horizontal = 16.dp)) {
+                Text(state.error ?: "", color = MaterialTheme.colorScheme.error)
+            }
+            state.items.isEmpty() && !state.loading -> GlassCard(Modifier.fillMaxWidth().padding(top = listTop).padding(horizontal = 16.dp)) {
+                Text(stringResource(R.string.files_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            else -> LazyColumn(
+                Modifier.fillMaxSize().glassSource(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = listTop, bottom = 180.dp),
+            ) {
+                items(state.items, key = { it.path }) { file ->
+                    FileRow(
+                        file = file,
+                        showThumbnail = state.isLocal,
+                        selected = file.path in state.selected,
+                        onClick = {
+                            if (state.selected.isNotEmpty()) vm.toggleSelect(file) else openFile(file)
+                        },
+                        onLongClick = { if (state.readOnly) optionsTarget = file else vm.toggleSelect(file) },
+                        onMore = { optionsTarget = file },
+                    )
+                }
+            }
+        }
+
+        // Шапка и вкладки лежат поверх списка: он прокручивается под размытым стеклом.
+        StatusBarGlass(Modifier.align(Alignment.TopCenter))
+        Column(
+            Modifier
+                .align(Alignment.TopCenter)
+                .onSizeChanged { topBarHeight = with(density) { it.height.toDp() } }
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp),
+        ) {
+            Spacer(Modifier.size(8.dp))
+            HeaderCard(state, vm::up, vm::refresh, vm::setSort, vm::toggleFoldersFirst)
+            Spacer(Modifier.size(8.dp))
+            TabStrip(tabs, vm::selectTab, vm::closeTab, vm::newTab)
         }
 
         if (!needsPermission) {
@@ -490,8 +512,8 @@ private fun OptionRow(icon: ImageVector, label: String, onClick: () -> Unit, dan
 }
 
 @Composable
-private fun PermissionCard(onGrant: () -> Unit) {
-    GlassCard(Modifier.fillMaxWidth()) {
+private fun PermissionCard(modifier: Modifier = Modifier, onGrant: () -> Unit) {
+    GlassCard(modifier.fillMaxWidth()) {
         Text(stringResource(R.string.perm_title), style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.size(6.dp))
         Text(stringResource(R.string.perm_body), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -512,4 +534,61 @@ fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, onConfirm:
         },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
+}
+
+private fun tabTitle(tab: TabInfo, local: String): String {
+    val atRoot = tab.path.trimEnd('/') == tab.root.trimEnd('/')
+    return when {
+        atRoot -> tab.label ?: local
+        else -> tab.path.trimEnd('/').substringAfterLast('/').ifEmpty { tab.label ?: local }
+    }
+}
+
+/** Вкладки папок: у каждой своя папка и подключение. */
+@Composable
+private fun TabStrip(
+    tabs: List<TabInfo>,
+    onSelect: (Long) -> Unit,
+    onClose: (Long) -> Unit,
+    onNew: () -> Unit,
+) {
+    val local = stringResource(R.string.files_local)
+    val closeText = stringResource(R.string.tab_close)
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        tabs.forEach { tab ->
+            GlassCard(
+                shape = CircleShape,
+                strong = tab.active,
+                onClick = { onSelect(tab.id) },
+                contentPadding = 0.dp,
+            ) {
+                Row(
+                    Modifier.padding(start = 16.dp, end = if (tabs.size > 1) 4.dp else 16.dp).height(40.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        tabTitle(tab, local),
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 140.dp),
+                    )
+                    if (tabs.size > 1) {
+                        IconButton({ onClose(tab.id) }, Modifier.size(48.dp)) {
+                            Icon(Icons.Rounded.Close, closeText, Modifier.size(18.dp))
+                        }
+                    }
+                }
+            }
+        }
+        GlassCard(shape = CircleShape, onClick = onNew, contentPadding = 0.dp) {
+            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Add, stringResource(R.string.tab_new))
+            }
+        }
+    }
 }

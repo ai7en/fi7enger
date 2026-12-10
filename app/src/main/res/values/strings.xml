@@ -105,4 +105,6 @@
     <string name="palette_rose">Роза</string>
     <string name="palette_mono">Моно</string>
     <string name="palette_dynamic">Material You</string>
+    <string name="tab_new">Новая вкладка</string>
+    <string name="tab_close">Закрыть вкладку</string>
 </resources>
