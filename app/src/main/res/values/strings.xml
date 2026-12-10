@@ -138,4 +138,18 @@
     <string name="trash_clear">Очистить</string>
     <string name="trash_restore">Восстановить</string>
     <string name="trash_delete_forever">Удалить навсегда</string>
+    <string name="action_search">Поиск</string>
+    <string name="search_hint">Имя файла</string>
+    <string name="search_none">Ничего не найдено</string>
+    <string name="search_more">Показаны первые %1$d результатов</string>
+    <string name="filter_all">Все</string>
+    <string name="filter_images">Фото</string>
+    <string name="filter_video">Видео</string>
+    <string name="filter_audio">Аудио</string>
+    <string name="filter_docs">Документы</string>
+    <string name="filter_archives">Архивы</string>
+    <string name="filter_discs">Образы</string>
+    <string name="menu_analyze">Анализ места</string>
+    <string name="analyze_title">Что занимает место</string>
+    <string name="analyze_total">Всего: %1$s</string>
 </resources>

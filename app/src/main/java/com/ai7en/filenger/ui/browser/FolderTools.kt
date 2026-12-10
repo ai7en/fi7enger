@@ -1,0 +1,164 @@
+package com.ai7en.filenger.ui.browser
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ai7en.filenger.R
+import com.ai7en.filenger.core.fs.VFile
+import com.ai7en.filenger.core.fs.parentOf
+import com.ai7en.filenger.ui.components.GlassDialog
+import kotlinx.coroutines.delay
+
+private fun filterLabel(f: SearchFilter): Int = when (f) {
+    SearchFilter.All -> R.string.filter_all
+    SearchFilter.Images -> R.string.filter_images
+    SearchFilter.Video -> R.string.filter_video
+    SearchFilter.Audio -> R.string.filter_audio
+    SearchFilter.Documents -> R.string.filter_docs
+    SearchFilter.Archives -> R.string.filter_archives
+    SearchFilter.Discs -> R.string.filter_discs
+}
+
+/** Поиск по имени в открытой папке и во всех вложенных, с фильтром по типу. */
+@Composable
+fun SearchDialog(vm: BrowserViewModel, onDismiss: () -> Unit) {
+    val state by vm.searchState.collectAsStateWithLifecycle()
+    var query by remember { mutableStateOf("") }
+    var filter by remember { mutableStateOf(SearchFilter.All) }
+
+    LaunchedEffect(query, filter) {
+        delay(300)
+        vm.search(query, filter)
+    }
+    DisposableEffect(Unit) { onDispose { vm.cancelSearch() } }
+
+    GlassDialog(onDismiss) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(stringResource(R.string.action_search), style = MaterialTheme.typography.titleLarge)
+            OutlinedTextField(
+                query,
+                { query = it },
+                Modifier.fillMaxWidth(),
+                singleLine = true,
+                placeholder = { Text(stringResource(R.string.search_hint)) },
+            )
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SearchFilter.entries.forEach {
+                    FilterChip(filter == it, { filter = it }, label = { Text(stringResource(filterLabel(it))) })
+                }
+            }
+            if (state.running) LinearProgressIndicator(Modifier.fillMaxWidth().clip(CircleShape))
+            if (state.results.isEmpty() && !state.running && (query.isNotBlank() || filter != SearchFilter.All)) {
+                Text(stringResource(R.string.search_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            LazyColumn(Modifier.heightIn(max = 380.dp)) {
+                items(state.results, key = { it.path }) { f ->
+                    ResultRow(f) {
+                        vm.goTo(if (f.isDir) f.path else parentOf(f.path))
+                        onDismiss()
+                    }
+                }
+            }
+            if (state.truncated) {
+                Text(
+                    stringResource(R.string.search_more, state.results.size),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onDismiss) { Text(stringResource(R.string.action_close)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResultRow(f: VFile, onClick: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 8.dp),
+    ) {
+        Text(f.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            parentOf(f.path) + if (!f.isDir) "  ·  " + formatSize(f.size) else "",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** Что занимает место в открытой папке: самые тяжёлые элементы сверху, папку можно открыть. */
+@Composable
+fun AnalyzeDialog(vm: BrowserViewModel, onDismiss: () -> Unit) {
+    val state by vm.analyzeState.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { vm.analyze() }
+    DisposableEffect(Unit) { onDispose { vm.cancelAnalyze() } }
+
+    GlassDialog(onDismiss) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(stringResource(R.string.analyze_title), style = MaterialTheme.typography.titleLarge)
+            Text(
+                stringResource(R.string.analyze_total, formatSize(state.total)),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (state.running) LinearProgressIndicator(Modifier.fillMaxWidth().clip(CircleShape))
+            LazyColumn(Modifier.heightIn(max = 400.dp)) {
+                items(state.entries.take(40), key = { it.file.path }) { e ->
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .clip(MaterialTheme.shapes.small)
+                            .clickable(enabled = e.file.isDir) { vm.goTo(e.file.path); onDismiss() }
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(e.file.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(formatSize(e.size), style = MaterialTheme.typography.labelLarge)
+                        }
+                        LinearProgressIndicator(
+                            progress = { if (state.total > 0) (e.size.toFloat() / state.total).coerceIn(0f, 1f) else 0f },
+                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+                            gapSize = 0.dp,
+                            drawStopIndicator = {},
+                        )
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onDismiss) { Text(stringResource(R.string.action_close)) }
+            }
+        }
+    }
+}

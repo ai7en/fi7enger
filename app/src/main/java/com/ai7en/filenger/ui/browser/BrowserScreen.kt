@@ -38,6 +38,8 @@ import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DonutLarge
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.ContentPaste
@@ -115,7 +117,7 @@ private fun hasStorageAccess(ctx: android.content.Context): Boolean =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Environment.isExternalStorageManager()
     else ctx.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED
 
-private fun formatSize(bytes: Long): String {
+internal fun formatSize(bytes: Long): String {
     if (bytes < 1024) return "$bytes B"
     val units = arrayOf("KB", "MB", "GB", "TB")
     var v = bytes.toDouble()
@@ -190,6 +192,10 @@ fun BrowserScreen(
         }
     }
 
+    var showSearch by remember { mutableStateOf(false) }
+    var showAnalyze by remember { mutableStateOf(false) }
+    if (showSearch) SearchDialog(vm) { showSearch = false }
+    if (showAnalyze) AnalyzeDialog(vm) { showAnalyze = false }
     val density = LocalDensity.current
     var topBarHeight by remember { mutableStateOf(0.dp) }
     val tabs by vm.tabs.collectAsStateWithLifecycle()
@@ -244,7 +250,7 @@ fun BrowserScreen(
                 .padding(horizontal = 16.dp),
         ) {
             Spacer(Modifier.size(8.dp))
-            HeaderCard(state, vm::up, vm::refresh, vm::setSort, vm::toggleFoldersFirst)
+            HeaderCard(state, vm::up, vm::refresh, vm::setSort, vm::toggleFoldersFirst, { showSearch = true }, { showAnalyze = true })
             Spacer(Modifier.size(8.dp))
             TabStrip(tabs, vm::selectTab, vm::closeTab, vm::newTab)
         }
@@ -375,6 +381,8 @@ private fun HeaderCard(
     onRefresh: () -> Unit,
     onSort: (SortField) -> Unit,
     onFoldersFirst: () -> Unit,
+    onSearch: () -> Unit,
+    onAnalyze: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     GlassCard(Modifier.fillMaxWidth(), contentPadding = 8.dp) {
@@ -395,6 +403,7 @@ private fun HeaderCard(
                 )
                 if (state.isLocal && !state.nested) StorageInfo(state.path)
             }
+            IconButton(onSearch) { Icon(Icons.Rounded.Search, stringResource(R.string.action_search)) }
             Box {
                 IconButton({ menu = true }) { Icon(Icons.AutoMirrored.Rounded.Sort, stringResource(R.string.sort_title)) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -420,6 +429,12 @@ private fun HeaderCard(
                         text = { Text(stringResource(R.string.sort_folders_first)) },
                         trailingIcon = { if (state.foldersFirst) Icon(Icons.Rounded.Check, null) },
                         onClick = onFoldersFirst,
+                    )
+                    HorizontalDivider()
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.menu_analyze)) },
+                        leadingIcon = { Icon(Icons.Rounded.DonutLarge, null) },
+                        onClick = { menu = false; onAnalyze() },
                     )
                 }
             }

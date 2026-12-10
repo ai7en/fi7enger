@@ -8,6 +8,8 @@ import com.ai7en.filenger.R
 import com.ai7en.filenger.core.archive.ArchiveManager
 import com.ai7en.filenger.core.fs.ArchiveFs
 import com.ai7en.filenger.core.fs.VFile
+import com.ai7en.filenger.core.fs.kind
+import com.ai7en.filenger.core.fs.FileKind
 import com.ai7en.filenger.core.fs.extension
 import com.ai7en.filenger.core.fs.joinPath
 import com.ai7en.filenger.core.fs.parentOf
@@ -29,6 +31,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
@@ -55,6 +60,16 @@ data class BrowserState(
     val clipMove: Boolean = false,
     @StringRes val message: Int? = null,
 )
+
+enum class SearchFilter { All, Images, Video, Audio, Documents, Archives, Discs }
+
+data class SearchState(val running: Boolean = false, val results: List<VFile> = emptyList(), val truncated: Boolean = false)
+
+data class SizeEntry(val file: VFile, val size: Long)
+
+data class AnalyzeState(val running: Boolean = false, val entries: List<SizeEntry> = emptyList(), val total: Long = 0)
+
+private const val SEARCH_LIMIT = 300
 
 @HiltViewModel
 class BrowserViewModel @Inject constructor(
@@ -277,5 +292,104 @@ class BrowserViewModel @Inject constructor(
         val base = if (src.size == 1) src[0].nameWithoutExtension else "archive"
         val dest = File(src[0].parentFile, "$base.zip")
         runOp(R.string.files_archived) { ArchiveManager.createZip(src, dest) }
+    }
+
+    // ---------- поиск и анализ места: идут по текущей файловой системе, начиная с открытой папки ----------
+
+    private val _search = MutableStateFlow(SearchState())
+    val searchState: StateFlow<SearchState> = _search.asStateFlow()
+    private var searchJob: Job? = null
+
+    private val _analyze = MutableStateFlow(AnalyzeState())
+    val analyzeState: StateFlow<AnalyzeState> = _analyze.asStateFlow()
+    private var analyzeJob: Job? = null
+
+    fun goTo(path: String) = load(path)
+
+    fun cancelSearch() {
+        searchJob?.cancel()
+        _search.value = SearchState()
+    }
+
+    fun search(query: String, filter: SearchFilter) {
+        searchJob?.cancel()
+        val q = query.trim()
+        if (q.isEmpty() && filter == SearchFilter.All) {
+            _search.value = SearchState()
+            return
+        }
+        val fs = active.fs
+        val start = _state.value.path
+        searchJob = viewModelScope.launch {
+            _search.value = SearchState(running = true)
+            val found = mutableListOf<VFile>()
+            val queue = ArrayDeque<String>().apply { add(start) }
+            var lastPublish = 0L
+            try {
+                while (queue.isNotEmpty() && found.size < SEARCH_LIMIT) {
+                    ensureActive()
+                    val dir = queue.removeFirst()
+                    val children = runCatching { fs.list(dir) }.getOrDefault(emptyList())
+                    for (c in children) {
+                        if (c.isDir && !trash.isInside(c.path)) queue.add(c.path)
+                        if (matches(c, q, filter)) found += c
+                        if (found.size >= SEARCH_LIMIT) break
+                    }
+                    val now = System.currentTimeMillis()
+                    if (now - lastPublish > 300) {
+                        lastPublish = now
+                        _search.update { it.copy(results = found.toList()) }
+                    }
+                }
+            } finally {
+                _search.update { it.copy(running = false, results = found.toList(), truncated = found.size >= SEARCH_LIMIT) }
+            }
+        }
+    }
+
+    private fun matches(f: VFile, q: String, filter: SearchFilter): Boolean {
+        if (q.isNotEmpty() && !f.name.contains(q, ignoreCase = true)) return false
+        if (filter == SearchFilter.All) return true
+        return when (f.kind()) {
+            FileKind.Image -> filter == SearchFilter.Images
+            FileKind.Video -> filter == SearchFilter.Video
+            FileKind.Audio -> filter == SearchFilter.Audio
+            FileKind.Text, FileKind.Pdf -> filter == SearchFilter.Documents
+            FileKind.Archive -> filter == SearchFilter.Archives
+            FileKind.Disc -> filter == SearchFilter.Discs
+            else -> false
+        }
+    }
+
+    fun cancelAnalyze() {
+        analyzeJob?.cancel()
+        _analyze.value = AnalyzeState()
+    }
+
+    fun analyze() {
+        analyzeJob?.cancel()
+        val fs = active.fs
+        val start = _state.value.path
+        analyzeJob = viewModelScope.launch {
+            _analyze.value = AnalyzeState(running = true)
+            val entries = mutableListOf<SizeEntry>()
+            try {
+                suspend fun sizeOf(f: VFile): Long {
+                    ensureActive()
+                    if (!f.isDir) return f.size
+                    return runCatching { fs.list(f.path) }.getOrDefault(emptyList()).sumOf { sizeOf(it) }
+                }
+                for (child in fs.list(start)) {
+                    entries += SizeEntry(child, sizeOf(child))
+                    _analyze.update { AnalyzeState(true, entries.sortedByDescending { it.size }, entries.sumOf { e -> e.size }) }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                // Недоступная папка: показываем то, что успели посчитать.
+            } finally {
+                _analyze.update { it.copy(running = false) }
+            }
+        }
     }
 }
