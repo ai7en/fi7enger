@@ -25,6 +25,7 @@ data class AppSettings(
     val sortField: SortField = SortField.Name,
     val sortAscending: Boolean = true,
     val foldersFirst: Boolean = true,
+    val useTrash: Boolean = true,
 )
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
@@ -42,6 +43,7 @@ class SettingsRepository @Inject constructor(
         val sortField = stringPreferencesKey("sort_field")
         val sortAscending = booleanPreferencesKey("sort_ascending")
         val foldersFirst = booleanPreferencesKey("folders_first")
+        val useTrash = booleanPreferencesKey("use_trash")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
@@ -51,6 +53,7 @@ class SettingsRepository @Inject constructor(
             sortField = parse(p[Keys.sortField], SortField.Name),
             sortAscending = p[Keys.sortAscending] ?: true,
             foldersFirst = p[Keys.foldersFirst] ?: true,
+            useTrash = p[Keys.useTrash] ?: true,
         )
     }
 
@@ -71,5 +74,9 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setFoldersFirst(value: Boolean) {
         context.dataStore.edit { it[Keys.foldersFirst] = value }
+    }
+
+    suspend fun setUseTrash(value: Boolean) {
+        context.dataStore.edit { it[Keys.useTrash] = value }
     }
 }

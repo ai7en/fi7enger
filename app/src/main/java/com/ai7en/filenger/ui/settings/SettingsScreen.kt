@@ -24,7 +24,11 @@ import androidx.compose.foundation.background
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
@@ -102,6 +106,20 @@ fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
                     }
             }
         }
+
+        var showTrash by remember { mutableStateOf(false) }
+        GlassCard(Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.settings_trash), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.settings_trash_body), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Switch(settings.useTrash, { vm.setUseTrash(it) })
+            }
+            Spacer(Modifier.size(12.dp))
+            Button({ vm.loadTrash(); showTrash = true }) { Text(stringResource(R.string.trash_open)) }
+        }
+        if (showTrash) TrashDialog(vm, onDismiss = { showTrash = false })
 
         GlassCard(Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.settings_language), style = MaterialTheme.typography.titleMedium)

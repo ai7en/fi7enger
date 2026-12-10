@@ -131,4 +131,11 @@
     <string name="conv_chd_to_image">CHD → ISO / BIN+CUE</string>
     <string name="chd_err_unsupported">Этот CHD не поддерживается (например, GD-ROM Dreamcast)</string>
     <string name="chd_err_corrupt">Файл CHD повреждён или неполный</string>
+    <string name="settings_trash">Корзина</string>
+    <string name="settings_trash_body">Удалённые файлы из локальной памяти сначала попадают в корзину</string>
+    <string name="trash_open">Открыть корзину</string>
+    <string name="trash_empty_list">Корзина пуста</string>
+    <string name="trash_clear">Очистить</string>
+    <string name="trash_restore">Восстановить</string>
+    <string name="trash_delete_forever">Удалить навсегда</string>
 </resources>

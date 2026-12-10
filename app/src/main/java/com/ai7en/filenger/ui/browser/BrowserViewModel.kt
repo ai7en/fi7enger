@@ -16,6 +16,7 @@ import com.ai7en.filenger.data.AppSettings
 import com.ai7en.filenger.data.FileResolver
 import com.ai7en.filenger.data.FileTransfers
 import com.ai7en.filenger.data.TaskManager
+import com.ai7en.filenger.data.TrashManager
 import com.ai7en.filenger.data.FsSession
 import com.ai7en.filenger.data.SettingsRepository
 import com.ai7en.filenger.data.SortField
@@ -61,6 +62,7 @@ class BrowserViewModel @Inject constructor(
     private val settingsRepo: SettingsRepository,
     private val resolver: FileResolver,
     private val transfers: FileTransfers,
+    private val trash: TrashManager,
     tasks: TaskManager,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
@@ -253,7 +255,10 @@ class BrowserViewModel @Inject constructor(
 
     fun mkdir(name: String) = runOp { active.fs.mkdir(joinPath(_state.value.path, name)) }
 
-    fun delete(files: List<VFile>) = runOp { files.forEach { active.fs.delete(it) } }
+    fun delete(files: List<VFile>) = runOp {
+        val toTrash = settings.useTrash && active.fs.isLocal && !active.fs.isReadOnly
+        files.forEach { if (toTrash && !trash.isInside(it.path)) trash.moveToTrash(it.path) else active.fs.delete(it) }
+    }
 
     fun rename(file: VFile, newName: String) =
         runOp { active.fs.rename(file, joinPath(parentOf(file.path), newName)) }
