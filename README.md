@@ -15,7 +15,7 @@
 
 ## Сборка
 
-Gradle wrapper в репозиторий не добавлен. Локально: `gradle :app:assembleDebug` (Gradle 8.10+, JDK 17).
+Gradle wrapper в репозиторий не добавлен. Локально: `gradle :app:assembleDebug` (Gradle 8.14+, JDK 17).
 В GitHub Actions (`.github/workflows/android.yml`) собирается debug APK и запускаются тесты.
 
 ## Как добавить формат в конвертер

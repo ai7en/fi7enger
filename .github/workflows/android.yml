@@ -27,6 +27,13 @@ jobs:
       - name: Build debug APK
         run: gradle :app:assembleDebug --stacktrace
 
+      - name: Check APK signature and native libs
+        run: |
+          APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+          echo "APK: $APK"
+          keytool -printcert -jarfile "$APK" | grep -E "Owner|SHA256"
+          unzip -l "$APK" | grep libarchive-jni
+
       - uses: actions/upload-artifact@v4
         with:
           name: filenger-debug-apk
