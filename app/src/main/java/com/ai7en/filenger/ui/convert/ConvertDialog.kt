@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.ai7en.filenger.ui.components.GlassButton
 import com.ai7en.filenger.ui.components.GlassDialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -55,7 +56,7 @@ fun ConvertDialog(path: String, onDismiss: () -> Unit, vm: ConverterViewModel = 
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Button(onClick = { vm.run(c); onDismiss() }, enabled = c.available) {
+                    GlassButton(onClick = { vm.run(c); onDismiss() }, enabled = c.available) {
                         Text(stringResource(R.string.action_convert))
                     }
                 }

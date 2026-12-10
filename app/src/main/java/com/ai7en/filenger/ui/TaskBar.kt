@@ -28,6 +28,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ai7en.filenger.R
+import com.ai7en.filenger.ui.components.GlassIconButton
 import com.ai7en.filenger.data.TaskManager
 import com.ai7en.filenger.ui.components.GlassCard
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -78,7 +79,7 @@ fun TaskBar(modifier: Modifier = Modifier, vm: TasksViewModel = hiltViewModel())
                     if (s.progress >= 0f) LinearProgressIndicator(progress = { s.progress }, modifier = bar, gapSize = 0.dp, drawStopIndicator = {})
                     else LinearProgressIndicator(modifier = bar)
                 }
-                IconButton(vm::cancel) { Icon(Icons.Rounded.Close, stringResource(R.string.action_cancel)) }
+                GlassIconButton(vm::cancel, Icons.Rounded.Close, stringResource(R.string.action_cancel))
             }
         } else {
             Row(Modifier.padding(start = 16.dp, top = 4.dp, bottom = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -90,7 +91,7 @@ fun TaskBar(modifier: Modifier = Modifier, vm: TasksViewModel = hiltViewModel())
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
-                IconButton(vm::dismiss) { Icon(Icons.Rounded.Close, stringResource(R.string.action_close)) }
+                GlassIconButton(vm::dismiss, Icons.Rounded.Close, stringResource(R.string.action_close))
             }
         }
     }

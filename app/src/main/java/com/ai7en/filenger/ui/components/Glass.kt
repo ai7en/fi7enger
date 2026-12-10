@@ -172,27 +172,21 @@ fun GlassPill(
     ) { content() }
 }
 
-/** Матовая полоса под системной строкой состояния: список уходит под неё, а значки остаются читаемыми. */
+/** Мягкая «дымка» под системной строкой состояния: список плавно уходит в фон, значки остаются читаемыми. */
 @Composable
 fun StatusBarGlass(modifier: Modifier = Modifier) {
-    val hazeState = LocalHazeState.current
-    val glass = LocalGlass.current
     val background = MaterialTheme.colorScheme.background
-    val height = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val base = modifier.fillMaxWidth().height(height)
+    val height = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 14.dp
     Box(
-        if (hazeState != null && blurSupported) {
-            base.hazeEffect(
-                state = hazeState,
-                style = HazeStyle(
-                    backgroundColor = background,
-                    tint = HazeTint(glass.fillStrong),
-                    blurRadius = 24.dp,
-                    noiseFactor = 0.04f,
+        modifier
+            .fillMaxWidth()
+            .height(height)
+            .background(
+                Brush.verticalGradient(
+                    0f to background.copy(alpha = 0.92f),
+                    0.65f to background.copy(alpha = 0.7f),
+                    1f to Color.Transparent,
                 ),
-            )
-        } else {
-            base.background(background.copy(alpha = 0.9f))
-        },
+            ),
     )
 }

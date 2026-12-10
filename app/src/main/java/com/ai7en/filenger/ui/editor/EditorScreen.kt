@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ai7en.filenger.R
+import com.ai7en.filenger.ui.components.GlassIconButton
 import com.ai7en.filenger.ui.components.GlassCard
 
 @Composable
@@ -44,7 +45,7 @@ fun EditorScreen(path: String, onBack: () -> Unit, vm: EditorViewModel = hiltVie
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(16.dp)) {
         GlassCard(Modifier.fillMaxWidth(), contentPadding = 8.dp) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back)) }
+                GlassIconButton(onBack, Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back))
                 Column(Modifier.weight(1f)) {
                     Text(path.substringAfterLast('/'), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val sub = when {
@@ -60,9 +61,7 @@ fun EditorScreen(path: String, onBack: () -> Unit, vm: EditorViewModel = hiltVie
                         maxLines = 1,
                     )
                 }
-                IconButton({ vm.save(path) }, enabled = state.loaded && state.dirty && !state.busy) {
-                    Icon(Icons.Rounded.Save, stringResource(R.string.action_save))
-                }
+                GlassIconButton({ vm.save(path) }, Icons.Rounded.Save, stringResource(R.string.action_save), enabled = state.loaded && state.dirty && !state.busy)
             }
         }
         Spacer(Modifier.size(12.dp))

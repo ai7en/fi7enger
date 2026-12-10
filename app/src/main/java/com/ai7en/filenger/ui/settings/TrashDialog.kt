@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import com.ai7en.filenger.R
+import com.ai7en.filenger.ui.components.GlassIconButton
 import com.ai7en.filenger.ui.components.GlassDialog
 
 /** Содержимое корзины: восстановить, удалить навсегда или очистить всё. */
@@ -50,12 +51,8 @@ fun TrashDialog(vm: SettingsViewModel, onDismiss: () -> Unit) {
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                            IconButton({ vm.restore(item) }) {
-                                Icon(Icons.Rounded.RestoreFromTrash, stringResource(R.string.trash_restore), tint = MaterialTheme.colorScheme.primary)
-                            }
-                            IconButton({ vm.deleteForever(item) }) {
-                                Icon(Icons.Rounded.DeleteForever, stringResource(R.string.trash_delete_forever), tint = MaterialTheme.colorScheme.error)
-                            }
+                            GlassIconButton({ vm.restore(item) }, Icons.Rounded.RestoreFromTrash, stringResource(R.string.trash_restore), tint = MaterialTheme.colorScheme.primary)
+                            GlassIconButton({ vm.deleteForever(item) }, Icons.Rounded.DeleteForever, stringResource(R.string.trash_delete_forever), tint = MaterialTheme.colorScheme.error)
                         }
                     }
                 }

@@ -102,7 +102,11 @@ import com.ai7en.filenger.core.fs.kind
 import com.ai7en.filenger.data.SortField
 import com.ai7en.filenger.data.TabInfo
 import com.ai7en.filenger.ui.components.GlassAlertDialog
+import com.ai7en.filenger.ui.components.GlassButton
 import com.ai7en.filenger.ui.components.GlassCard
+import com.ai7en.filenger.ui.components.GlassDropdownMenu
+import com.ai7en.filenger.ui.components.GlassIconButton
+import com.ai7en.filenger.ui.components.GlassIconTile
 import com.ai7en.filenger.ui.components.GlassDialog
 import com.ai7en.filenger.ui.components.StatusBarGlass
 import com.ai7en.filenger.ui.components.glassSource
@@ -124,6 +128,18 @@ internal fun formatSize(bytes: Long): String {
     var i = -1
     while (v >= 1024 && i < units.lastIndex) { v /= 1024; i++ }
     return String.format("%.1f %s", v, units[i])
+}
+
+@Composable
+private fun kindTint(kind: FileKind): androidx.compose.ui.graphics.Color {
+    val c = MaterialTheme.colorScheme
+    return when (kind) {
+        FileKind.Folder, FileKind.Archive, FileKind.Disc -> c.primary
+        FileKind.Audio, FileKind.Video -> c.tertiary
+        FileKind.Image, FileKind.Text -> c.secondary
+        FileKind.Pdf -> c.error
+        FileKind.Other -> c.onSurfaceVariant
+    }
 }
 
 private fun iconFor(kind: FileKind): ImageVector = when (kind) {
@@ -288,7 +304,7 @@ fun BrowserScreen(
                                         style = MaterialTheme.typography.labelLarge,
                                     )
                                 }
-                                IconButton(vm::clearClip) { Icon(Icons.Rounded.Close, stringResource(R.string.clip_clear)) }
+                                GlassIconButton(vm::clearClip, Icons.Rounded.Close, stringResource(R.string.clip_clear))
                             }
                         }
                     }
@@ -388,9 +404,8 @@ private fun HeaderCard(
     var menu by remember { mutableStateOf(false) }
     GlassCard(Modifier.fillMaxWidth(), contentPadding = 8.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onUp, enabled = !state.atRoot || state.nested) {
-                Icon(Icons.Rounded.ArrowUpward, stringResource(R.string.action_up))
-            }
+            GlassIconButton(onUp, Icons.Rounded.ArrowUpward, stringResource(R.string.action_up), enabled = !state.atRoot || state.nested)
+            Spacer(Modifier.size(6.dp))
             Column(Modifier.weight(1f)) {
                 val title = if (state.selected.isNotEmpty()) stringResource(R.string.files_selected, state.selected.size)
                 else state.label ?: stringResource(R.string.files_local)
@@ -404,10 +419,11 @@ private fun HeaderCard(
                 )
                 if (state.isLocal && !state.nested) StorageInfo(state.path)
             }
-            IconButton(onSearch) { Icon(Icons.Rounded.Search, stringResource(R.string.action_search)) }
+            GlassIconButton(onSearch, Icons.Rounded.Search, stringResource(R.string.action_search))
+            Spacer(Modifier.size(4.dp))
             Box {
-                IconButton({ menu = true }) { Icon(Icons.AutoMirrored.Rounded.Sort, stringResource(R.string.sort_title)) }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                GlassIconButton({ menu = true }, Icons.AutoMirrored.Rounded.Sort, stringResource(R.string.sort_title))
+                GlassDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     listOf(
                         SortField.Name to R.string.sort_name,
                         SortField.Size to R.string.sort_size,
@@ -439,7 +455,8 @@ private fun HeaderCard(
                     )
                 }
             }
-            IconButton(onRefresh) { Icon(Icons.Rounded.Refresh, stringResource(R.string.action_refresh)) }
+            Spacer(Modifier.size(4.dp))
+            GlassIconButton(onRefresh, Icons.Rounded.Refresh, stringResource(R.string.action_refresh))
         }
     }
 }
@@ -466,7 +483,7 @@ private fun FileRow(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (selected) {
-                Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(44.dp).padding(8.dp))
+                GlassIconTile(Icons.Rounded.Check, MaterialTheme.colorScheme.primary)
             } else if (showThumbnail && (kind == FileKind.Image || kind == FileKind.Video)) {
                 AsyncImage(
                     model = File(file.path),
@@ -475,7 +492,7 @@ private fun FileRow(
                     modifier = Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)),
                 )
             } else {
-                Icon(iconFor(kind), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(44.dp).padding(8.dp))
+                GlassIconTile(iconFor(kind), kindTint(kind))
             }
             Spacer(Modifier.size(10.dp))
             Column(Modifier.weight(1f)) {
@@ -490,7 +507,7 @@ private fun FileRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            IconButton(onMore) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.action_options)) }
+            GlassIconButton(onMore, Icons.Rounded.MoreVert, stringResource(R.string.action_options))
         }
     }
 }
@@ -507,11 +524,11 @@ private fun SelectionBar(
 ) {
     GlassCard(shape = RoundedCornerShape(30.dp), strong = true, contentPadding = 6.dp) {
         Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onCopy) { Icon(Icons.Rounded.ContentCopy, stringResource(R.string.action_copy)) }
-            if (showCut) IconButton(onCut) { Icon(Icons.Rounded.ContentCut, stringResource(R.string.action_cut)) }
-            if (count == 1) IconButton(onRename) { Icon(Icons.Rounded.DriveFileRenameOutline, stringResource(R.string.action_rename)) }
-            IconButton(onArchive) { Icon(Icons.Rounded.FolderZip, stringResource(R.string.action_archive)) }
-            IconButton(onDelete) { Icon(Icons.Rounded.Delete, stringResource(R.string.action_delete), tint = MaterialTheme.colorScheme.error) }
+            GlassIconButton(onCopy, Icons.Rounded.ContentCopy, stringResource(R.string.action_copy))
+            if (showCut) GlassIconButton(onCut, Icons.Rounded.ContentCut, stringResource(R.string.action_cut))
+            if (count == 1) GlassIconButton(onRename, Icons.Rounded.DriveFileRenameOutline, stringResource(R.string.action_rename))
+            GlassIconButton(onArchive, Icons.Rounded.FolderZip, stringResource(R.string.action_archive))
+            GlassIconButton(onDelete, Icons.Rounded.Delete, stringResource(R.string.action_delete), tint = MaterialTheme.colorScheme.error)
         }
     }
 }
@@ -563,8 +580,8 @@ private fun OptionRow(icon: ImageVector, label: String, onClick: () -> Unit, dan
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = if (danger) color else MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.size(16.dp))
+        GlassIconTile(icon, if (danger) color else MaterialTheme.colorScheme.primary, size = 38.dp)
+        Spacer(Modifier.size(14.dp))
         Text(label, color = color)
     }
 }
@@ -576,7 +593,7 @@ private fun PermissionCard(modifier: Modifier = Modifier, onGrant: () -> Unit) {
         Spacer(Modifier.size(6.dp))
         Text(stringResource(R.string.perm_body), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.size(12.dp))
-        Button(onGrant) { Text(stringResource(R.string.perm_button)) }
+        GlassButton(onGrant) { Text(stringResource(R.string.perm_button)) }
     }
 }
 

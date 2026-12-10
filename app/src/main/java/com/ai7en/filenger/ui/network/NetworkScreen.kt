@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ai7en.filenger.R
+import com.ai7en.filenger.ui.components.GlassIconButton
 import com.ai7en.filenger.data.ConnType
 import com.ai7en.filenger.data.ConnectionEntity
 import com.ai7en.filenger.ui.components.GlassAlertDialog
@@ -101,9 +102,7 @@ fun NetworkScreen(onConnected: () -> Unit, vm: NetworkViewModel = hiltViewModel(
                                         maxLines = 1,
                                     )
                                 }
-                                IconButton({ vm.delete(c) }) {
-                                    Icon(Icons.Rounded.Delete, stringResource(R.string.action_delete), tint = MaterialTheme.colorScheme.error)
-                                }
+                                GlassIconButton({ vm.delete(c) }, Icons.Rounded.Delete, stringResource(R.string.action_delete), tint = MaterialTheme.colorScheme.error)
                             }
                         }
                 }

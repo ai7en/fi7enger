@@ -21,10 +21,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,7 +44,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ai7en.filenger.R
 import com.ai7en.filenger.data.PaletteId
 import com.ai7en.filenger.data.ThemeMode
+import com.ai7en.filenger.ui.components.GlassButton
 import com.ai7en.filenger.ui.components.GlassCard
+import com.ai7en.filenger.ui.components.GlassSwitch
 import com.ai7en.filenger.ui.theme.Palettes
 
 private fun paletteLabel(id: PaletteId): Int = when (id) {
@@ -114,10 +114,10 @@ fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
                     Text(stringResource(R.string.settings_trash), style = MaterialTheme.typography.titleMedium)
                     Text(stringResource(R.string.settings_trash_body), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Switch(settings.useTrash, { vm.setUseTrash(it) })
+                GlassSwitch(settings.useTrash, { vm.setUseTrash(it) })
             }
             Spacer(Modifier.size(12.dp))
-            Button({ vm.loadTrash(); showTrash = true }) { Text(stringResource(R.string.trash_open)) }
+            GlassButton({ vm.loadTrash(); showTrash = true }) { Text(stringResource(R.string.trash_open)) }
         }
         if (showTrash) TrashDialog(vm, onDismiss = { showTrash = false })
 
@@ -127,7 +127,7 @@ fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
             Text(stringResource(R.string.settings_language_body), color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 Spacer(Modifier.size(12.dp))
-                Button({
+                GlassButton({
                     ctx.startActivity(
                         Intent(Settings.ACTION_APP_LOCALE_SETTINGS, Uri.parse("package:${ctx.packageName}")),
                     )

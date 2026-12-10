@@ -38,6 +38,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.ai7en.filenger.R
+import com.ai7en.filenger.ui.components.GlassIconButton
 import com.ai7en.filenger.ui.components.GlassCard
 import com.ai7en.filenger.ui.viewer.ResolverViewModel
 
@@ -59,7 +60,7 @@ fun MediaScreen(path: String, onBack: () -> Unit, vm: ResolverViewModel = hiltVi
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(16.dp)) {
         GlassCard(Modifier.fillMaxWidth(), contentPadding = 8.dp) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back)) }
+                GlassIconButton(onBack, Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back))
                 Text(
                     path.substringAfterLast('/'),
                     style = MaterialTheme.typography.titleMedium,
