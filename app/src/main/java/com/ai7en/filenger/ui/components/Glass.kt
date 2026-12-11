@@ -54,6 +54,8 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.HazeColorEffect
 import dev.chrisbanes.haze.blur.hazeBlur
+import dev.chrisbanes.haze.glass.GlassStyle
+import dev.chrisbanes.haze.glass.hazeGlass
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 
@@ -169,10 +171,21 @@ fun GlassCard(
             if (highlight) Brush.linearGradient(listOf(androidx.compose.ui.graphics.lerp(glass.fill, Color.Black, 0.35f), glass.fill))
             else Brush.linearGradient(listOf(glass.fillStrong, glass.fill)),
         )
-        useBlur && hazeState != null -> m.glassBlur(hazeState, background, fill, if (liquid) 8.dp else 24.dp, if (liquid) 0f else 0.04f)
+        // Liquid Glass на Haze 2: настоящее преломление фона, блики и хроматическая аберрация на краях.
+        useBlur && hazeState != null && liquid -> m.hazeGlass(
+            input = HazeInput.Sources(state = hazeState),
+            style = GlassStyle {
+                backgroundColor(background)
+                tint(fill)
+                shape(shape as? RoundedCornerShape ?: RoundedCornerShape(28.dp))
+                specularIntensity(0.6f)
+                chromaticAberrationStrength(0.2f)
+            },
+        )
+        useBlur && hazeState != null -> m.glassBlur(hazeState, background, fill, 24.dp, 0.04f)
         else -> m.background(fill)
     }
-    if (liquid) {
+    if (liquid && !useBlur) {
         // Зеркальный блик сверху и мягкая «линза» по диагонали.
         m = m.background(
             Brush.linearGradient(
@@ -189,7 +202,7 @@ fun GlassCard(
         else -> Brush.linearGradient(listOf(glass.strokeBright, glass.stroke))
     }
     m = m.border(BorderStroke(if (highlight) 1.5.dp else if (liquid) 1.2.dp else 1.dp, borderBrush), shape)
-    if (liquid) m = m.liquidRim(shape)
+    if (liquid && !useBlur) m = m.liquidRim(shape)
     if (onClick != null || onLongClick != null) {
         val src = interactionSource ?: remember { MutableInteractionSource() }
         m = m.combinedClickable(
