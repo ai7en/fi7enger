@@ -38,6 +38,14 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
 import com.ai7en.filenger.core.fs.IsoFs
+import com.ai7en.filenger.core.fs.CsoImage
+import com.ai7en.filenger.core.fs.PlainDisc
+import com.ai7en.filenger.core.fs.RawDisc
+import com.ai7en.filenger.core.convert.ChdToImageConverter
+import com.ai7en.filenger.data.DiffEntry
+import com.ai7en.filenger.data.DiffKind
+import com.ai7en.filenger.data.FolderCompare
+import com.ai7en.filenger.data.TabView
 import com.ai7en.filenger.core.fs.VFileSystem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -78,6 +86,17 @@ data class SizeEntry(val file: VFile, val size: Long)
 
 data class AnalyzeState(val running: Boolean = false, val entries: List<SizeEntry> = emptyList(), val total: Long = 0)
 
+data class CompareState(
+    val running: Boolean = false,
+    val entries: List<DiffEntry> = emptyList(),
+    val same: Int = 0,
+    val truncated: Boolean = false,
+    val leftLabel: String = "",
+    val rightLabel: String = "",
+    val canSync: Boolean = false,
+    val error: String? = null,
+)
+
 data class DupState(val running: Boolean = false, val groups: List<List<VFile>> = emptyList(), val wasted: Long = 0)
 
 private const val SEARCH_LIMIT = 300
@@ -90,6 +109,8 @@ class BrowserViewModel @Inject constructor(
     private val resolver: FileResolver,
     private val transfers: FileTransfers,
     private val trash: TrashManager,
+    private val folderCompare: FolderCompare,
+    private val chdConverter: ChdToImageConverter,
     tasks: TaskManager,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
@@ -521,14 +542,26 @@ class BrowserViewModel @Inject constructor(
         }
     }
 
-    /** Открывает образ ISO как папку (только чтение). */
+    /** Открывает образ диска (ISO, CSO, BIN, CHD) как папку только для чтения. */
     fun openIso(file: VFile) {
         viewModelScope.launch {
             _state.update { it.copy(loading = true) }
             runCatching {
-                val fs = IsoFs(resolver.local(file.path))
-                fs.list("/")
-                fs
+                withContext(Dispatchers.IO) {
+                    val src = resolver.local(file.path)
+                    when (file.extension()) {
+                        "cso" -> {
+                            val img = CsoImage(src)
+                            IsoFs({ img.reader() }).also { it.list("/") }
+                        }
+                        "chd" -> openChd(src)
+                        "bin" -> {
+                            val off = RawDisc.detect(src)
+                            if (off == null) IsoFs(src) else IsoFs({ RawDisc(src, off) })
+                        }
+                        else -> IsoFs(src)
+                    }.also { it.list("/") }
+                }
             }.onSuccess { fs ->
                 _state.update { it.copy(loading = false) }
                 session.push(fs, "/", file.name, returnPath = _state.value.path)
@@ -536,5 +569,67 @@ class BrowserViewModel @Inject constructor(
                 _state.update { it.copy(loading = false, dialogError = e.message ?: e.toString()) }
             }
         }
+    }
+
+    /** У CHD нет произвольного доступа в нашем JNI: распаковываем во временную папку, при закрытии удаляем. */
+    private suspend fun openChd(src: File): IsoFs {
+        val dir = File(context.cacheDir, "chd-browse")
+        dir.deleteRecursively()
+        dir.mkdirs()
+        chdConverter.convert(src, File(dir, "img.iso")) {}
+        val iso = dir.listFiles()?.firstOrNull { it.extension == "iso" }
+        val bin = dir.listFiles()?.firstOrNull { it.extension == "bin" }
+        val cleanup = { dir.deleteRecursively(); Unit }
+        return when {
+            iso != null -> IsoFs({ PlainDisc(iso) }, cleanup)
+            bin != null -> {
+                val off = RawDisc.detect(bin)
+                if (off == null) { cleanup(); throw IllegalArgumentException(context.getString(R.string.browse_unsupported)) }
+                IsoFs({ RawDisc(bin, off) }, cleanup)
+            }
+            else -> { cleanup(); throw IllegalArgumentException(context.getString(R.string.browse_unsupported)) }
+        }
+    }
+
+    // --- Сравнение и синхронизация папок ---
+    private val _compare = MutableStateFlow(CompareState())
+    val compareState: StateFlow<CompareState> = _compare.asStateFlow()
+    private var cmpLeft: TabView? = null
+    private var cmpRight: TabView? = null
+    private var cmpEntries: List<DiffEntry> = emptyList()
+
+    fun otherTabs(): List<TabView> = session.views().filter { it.id != active.tabId }
+
+    fun runCompare(otherId: Long, reversed: Boolean) {
+        val here = session.views().firstOrNull { it.id == active.tabId } ?: return
+        val me = here.copy(path = _state.value.path.ifEmpty { here.path })
+        val other = session.views().firstOrNull { it.id == otherId } ?: return
+        val (l, r) = if (reversed) other to me else me to other
+        cmpLeft = l
+        cmpRight = r
+        viewModelScope.launch {
+            _compare.value = CompareState(running = true, leftLabel = l.label ?: "", rightLabel = r.label ?: "")
+            runCatching { folderCompare.compare(l.fs, l.path, r.fs, r.path) }
+                .onSuccess { res ->
+                    cmpEntries = res.entries
+                    _compare.value = CompareState(
+                        entries = res.entries, same = res.same, truncated = res.truncated,
+                        leftLabel = l.label ?: "", rightLabel = r.label ?: "",
+                        canSync = !r.fs.isReadOnly && res.entries.any { it.kind != DiffKind.OnlyRight },
+                    )
+                }
+                .onFailure { e -> _compare.value = CompareState(error = e.message ?: e.toString()) }
+        }
+    }
+
+    fun syncCompared() {
+        val l = cmpLeft ?: return
+        val r = cmpRight ?: return
+        folderCompare.sync(l.fs, r.fs, r.path, cmpEntries)
+        _compare.value = CompareState()
+    }
+
+    fun clearCompare() {
+        _compare.value = CompareState()
     }
 }

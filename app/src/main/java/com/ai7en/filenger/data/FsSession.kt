@@ -24,6 +24,9 @@ data class ActiveFs(
     val nested: Boolean get() = returnPath != null
 }
 
+/** Вкладка целиком: нужна для сравнения и синхронизации папок. */
+data class TabView(val id: Long, val label: String?, val fs: VFileSystem, val path: String)
+
 /** То, что нужно полоске вкладок. */
 data class TabInfo(
     val id: Long,
@@ -65,6 +68,9 @@ class FsSession @Inject constructor() {
         val top = it.stack.last()
         TabInfo(it.id, top.label, top.root, it.path, it.id == activeId)
     }
+
+    @Synchronized
+    fun views(): List<TabView> = tabs.map { TabView(it.id, it.stack.last().label, it.stack.last().fs, it.path) }
 
     private fun publishTabs() {
         _tabs.value = snapshotTabs()

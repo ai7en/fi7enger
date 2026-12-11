@@ -232,4 +232,22 @@
     <string name="recent_title">Недавние файлы</string>
     <string name="recent_empty">Пока ничего не открывали</string>
     <string name="recent_clear">Очистить</string>
+    <string name="task_sync">Синхронизация</string>
+    <string name="compare_title">Сравнение папок</string>
+    <string name="compare_pick">Сравнить с вкладкой</string>
+    <string name="compare_no_tabs">Откройте вторую вкладку (в том числе FTP или SMB), чтобы сравнить папки</string>
+    <string name="compare_only_left">Только здесь</string>
+    <string name="compare_only_right">Только там</string>
+    <string name="compare_diff">Отличается</string>
+    <string name="compare_same">Одинаковых: %1$d</string>
+    <string name="compare_identical">Папки совпадают</string>
+    <string name="compare_swap">Поменять стороны</string>
+    <string name="compare_sync">Синхронизировать →</string>
+    <string name="compare_sync_hint">Скопирует «только здесь» и «отличается» в папку «%1$s». Лишнее там не удаляется.</string>
+    <string name="compare_truncated">Показаны первые 5000 различий</string>
+    <string name="compare_readonly">Приёмник доступен только для чтения</string>
+    <string name="menu_compare">Сравнить с вкладкой…</string>
+    <string name="action_browse_disc">Посмотреть содержимое</string>
+    <string name="browse_chd_warn">CHD распаковывается во временную папку, это может занять время и место.</string>
+    <string name="browse_unsupported">Этот образ нельзя просмотреть (поддерживаются данные ISO 9660)</string>
 </resources>

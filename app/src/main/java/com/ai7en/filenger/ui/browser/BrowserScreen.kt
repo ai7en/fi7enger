@@ -256,6 +256,8 @@ fun BrowserScreen(
 
     var showSearch by remember { mutableStateOf(false) }
     var showRecent by remember { mutableStateOf(false) }
+    var showCompare by remember { mutableStateOf(false) }
+    if (showCompare) CompareDialog(vm) { showCompare = false }
     if (showRecent) RecentDialog(state.recent, onOpen = { showRecent = false; openFile(it) }, onClear = vm::clearRecent) { showRecent = false }
     var showAnalyze by remember { mutableStateOf(false) }
     if (showSearch) SearchDialog(vm) { showSearch = false }
@@ -337,7 +339,7 @@ fun BrowserScreen(
                 .padding(horizontal = 16.dp),
         ) {
             Spacer(Modifier.size(8.dp))
-            HeaderCard(state, vm::up, vm::refresh, vm::setSort, vm::toggleFoldersFirst, { showSearch = true }, { showAnalyze = true }, { showRecent = true }, vm::toggleGrid)
+            HeaderCard(state, vm::up, vm::refresh, vm::setSort, vm::toggleFoldersFirst, { showSearch = true }, { showAnalyze = true }, { showRecent = true }, vm::toggleGrid, { showCompare = true })
             Spacer(Modifier.size(8.dp))
             TabStrip(tabs, vm::selectTab, vm::closeTab, vm::newTab)
             val usedTags = state.tags.values.toSet().sorted()
@@ -455,7 +457,7 @@ fun BrowserScreen(
             canExtract = kind == FileKind.Archive && state.isLocal && ArchiveManager.formatOf(f.name) != null,
             canConvert = kind == FileKind.Disc && state.isLocal,
             canArchive = state.isLocal && !state.readOnly,
-            canBrowse = state.isLocal && f.extension() == "iso",
+            canBrowse = state.isLocal && f.extension() in setOf("iso", "cso", "chd", "bin"),
             onBrowse = { optionsTarget = null; vm.openIso(f) },
             tag = state.tags[f.path],
             onTag = { c -> vm.setTag(f.path, c) },
@@ -509,6 +511,7 @@ private fun HeaderCard(
     onAnalyze: () -> Unit,
     onRecent: () -> Unit,
     onGrid: () -> Unit,
+    onCompare: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     GlassCard(Modifier.fillMaxWidth(), strong = true, contentPadding = 8.dp) {
@@ -561,6 +564,11 @@ private fun HeaderCard(
                         text = { Text(stringResource(if (state.gridView) R.string.menu_list else R.string.menu_grid)) },
                         leadingIcon = { Icon(Icons.TwoTone.GridView, null) },
                         onClick = { menu = false; onGrid() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.menu_compare)) },
+                        leadingIcon = { Icon(Icons.TwoTone.SwapHoriz, null) },
+                        onClick = { menu = false; onCompare() },
                     )
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.menu_recent)) },

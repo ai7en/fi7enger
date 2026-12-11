@@ -7,10 +7,15 @@ import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
-import java.io.RandomAccessFile
 
 /** Образ ISO 9660 как папка, только чтение (секторы по 2048 байт, без Joliet и Rock Ridge). */
-class IsoFs(private val iso: File) : VFileSystem {
+class IsoFs(
+    private val openReader: () -> DiscReader,
+    /** Вызывается при закрытии (например, удалить временный образ). */
+    private val onClose: () -> Unit = {},
+) : VFileSystem {
+    constructor(iso: File) : this({ PlainDisc(iso) })
+
     override val isLocal = false
     override val isReadOnly = true
 
@@ -24,10 +29,9 @@ class IsoFs(private val iso: File) : VFileSystem {
 
     private fun rootRec(): Rec {
         root?.let { return it }
-        RandomAccessFile(iso, "r").use { f ->
+        openReader().use { f ->
             val pvd = ByteArray(SECTOR)
-            f.seek(16L * SECTOR)
-            f.readFully(pvd)
+            f.readFully(16L * SECTOR, pvd)
             if (pvd[0].toInt() != 1 || String(pvd, 1, 5, Charsets.US_ASCII) != "CD001") throw IOException("Unsupported ISO image")
             return Rec("", le32(pvd, 156 + 2), le32(pvd, 156 + 10), true, 0).also { root = it }
         }
@@ -36,10 +40,7 @@ class IsoFs(private val iso: File) : VFileSystem {
     private fun parseDir(dir: Rec): List<Rec> {
         if (dir.size <= 0 || dir.size > 64L * 1024 * 1024) return emptyList()
         val data = ByteArray(dir.size.toInt())
-        RandomAccessFile(iso, "r").use { f ->
-            f.seek(dir.extent * SECTOR)
-            f.readFully(data)
-        }
+        openReader().use { f -> f.readFully(dir.extent * SECTOR, data) }
         val out = ArrayList<Rec>()
         var pos = 0
         while (pos < data.size) {
@@ -84,24 +85,25 @@ class IsoFs(private val iso: File) : VFileSystem {
     override suspend fun open(path: String): InputStream = withContext(Dispatchers.IO) {
         val rec = resolve(path)
         if (rec.isDir) throw IOException("Not a file: $path")
-        val raf = RandomAccessFile(iso, "r")
-        raf.seek(rec.extent * SECTOR)
+        val reader = openReader()
         object : InputStream() {
             private var left = rec.size
-            override fun read(): Int {
-                if (left <= 0) return -1
-                left--
-                return raf.read()
-            }
+            private var pos = rec.extent * SECTOR
+            private val one = ByteArray(1)
+
+            override fun read(): Int = if (read(one, 0, 1) < 0) -1 else one[0].toInt() and 0xFF
 
             override fun read(b: ByteArray, off: Int, len: Int): Int {
                 if (left <= 0) return -1
-                val n = raf.read(b, off, minOf(len.toLong(), left).toInt())
-                if (n > 0) left -= n
+                val n = reader.read(pos, b, off, minOf(len.toLong(), left).toInt())
+                if (n > 0) {
+                    left -= n
+                    pos += n
+                }
                 return n
             }
 
-            override fun close() = raf.close()
+            override fun close() = reader.close()
         }
     }
 
@@ -111,7 +113,7 @@ class IsoFs(private val iso: File) : VFileSystem {
     override suspend fun mkdir(path: String) = readOnly()
     override suspend fun delete(file: VFile) = readOnly()
     override suspend fun rename(file: VFile, newPath: String) = readOnly()
-    override fun close() = Unit
+    override fun close() = onClose()
 
     private companion object {
         const val SECTOR = 2048

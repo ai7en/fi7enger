@@ -232,4 +232,22 @@
     <string name="recent_title">Recent files</string>
     <string name="recent_empty">Nothing opened yet</string>
     <string name="recent_clear">Clear</string>
+    <string name="task_sync">Sync</string>
+    <string name="compare_title">Compare folders</string>
+    <string name="compare_pick">Compare with tab</string>
+    <string name="compare_no_tabs">Open a second tab (FTP and SMB too) to compare folders</string>
+    <string name="compare_only_left">Only here</string>
+    <string name="compare_only_right">Only there</string>
+    <string name="compare_diff">Different</string>
+    <string name="compare_same">Identical: %1$d</string>
+    <string name="compare_identical">Folders match</string>
+    <string name="compare_swap">Swap sides</string>
+    <string name="compare_sync">Sync →</string>
+    <string name="compare_sync_hint">Copies "only here" and "different" items to "%1$s". Extra files there are not deleted.</string>
+    <string name="compare_truncated">First 5000 differences shown</string>
+    <string name="compare_readonly">Destination is read-only</string>
+    <string name="menu_compare">Compare with tab…</string>
+    <string name="action_browse_disc">Browse contents</string>
+    <string name="browse_chd_warn">CHD is extracted to a temporary folder, which takes time and space.</string>
+    <string name="browse_unsupported">This image cannot be browsed (ISO 9660 data only)</string>
 </resources>
