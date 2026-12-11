@@ -33,7 +33,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.drawscope.drawOutline
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.draw.drawWithContent
@@ -287,11 +288,18 @@ fun StatusBarGlass(panelHeight: Dp, modifier: Modifier = Modifier) {
 private fun Modifier.liquidRim(shape: Shape): Modifier = drawWithContent {
     drawContent()
     val outline = shape.createOutline(size, layoutDirection, this)
+    val path = Path().apply {
+        when (outline) {
+            is Outline.Rectangle -> addRect(outline.rect)
+            is Outline.Rounded -> addRoundRect(outline.roundRect)
+            is Outline.Generic -> addPath(outline.path)
+        }
+    }
     val px = 1.dp.toPx()
-    translate(-1.3f * px, -1.3f * px) { drawOutline(outline, Color(0x6630E0FF), style = Stroke(1.4f * px)) }
-    translate(1.3f * px, 1.3f * px) { drawOutline(outline, Color(0x66FF55C8), style = Stroke(1.4f * px)) }
-    drawOutline(
-        outline,
+    translate(-1.3f * px, -1.3f * px) { drawPath(path, Color(0x6630E0FF), style = Stroke(1.4f * px)) }
+    translate(1.3f * px, 1.3f * px) { drawPath(path, Color(0x66FF55C8), style = Stroke(1.4f * px)) }
+    drawPath(
+        path,
         Brush.linearGradient(
             0f to Color.White.copy(alpha = 0.38f),
             0.35f to Color.White.copy(alpha = 0.03f),
