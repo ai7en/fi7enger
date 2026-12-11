@@ -48,12 +48,14 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ai7en.filenger.ui.theme.LocalGlass
-import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeProgressive
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.HazeColorEffect
+import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 
 /** Общее состояние Haze: всё, что помечено [glassSource], размывается за карточками. */
 val LocalHazeState = staticCompositionLocalOf<HazeState?> { null }
@@ -93,7 +95,7 @@ private fun DrawScope.blob(color: Color, center: Offset, radius: Float, boost: F
 @Composable
 fun GlassBackground(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val glass = LocalGlass.current
-    val hazeState = remember { HazeState() }
+    val hazeState = rememberHazeState()
     val base = MaterialTheme.colorScheme.background
     CompositionLocalProvider(LocalHazeState provides hazeState) {
         Box(modifier.fillMaxSize()) {
@@ -167,15 +169,7 @@ fun GlassCard(
             if (highlight) Brush.linearGradient(listOf(androidx.compose.ui.graphics.lerp(glass.fill, Color.Black, 0.35f), glass.fill))
             else Brush.linearGradient(listOf(glass.fillStrong, glass.fill)),
         )
-        useBlur && hazeState != null -> m.hazeEffect(
-            state = hazeState,
-            style = HazeStyle(
-                backgroundColor = background,
-                tint = HazeTint(fill),
-                blurRadius = if (liquid) 8.dp else 24.dp,
-                noiseFactor = if (liquid) 0f else 0.04f,
-            ),
-        )
+        useBlur && hazeState != null -> m.glassBlur(hazeState, background, fill, if (liquid) 8.dp else 24.dp, if (liquid) 0f else 0.04f)
         else -> m.background(fill)
     }
     if (liquid) {
@@ -246,12 +240,10 @@ fun StatusBarGlass(panelHeight: Dp, modifier: Modifier = Modifier) {
             Box(modifier.fillMaxWidth().height(h)) {
                 if (canBlur && hazeState != null) {
                     Box(
-                        Modifier.matchParentSize().hazeEffect(
-                            state = hazeState,
-                            style = HazeStyle(backgroundColor = background, tint = HazeTint(background.copy(alpha = 0.25f)), blurRadius = 22.dp, noiseFactor = 0f),
-                        ) {
-                            progressive = HazeProgressive.verticalGradient(startIntensity = 1f, endIntensity = 0f)
-                        },
+                        Modifier.matchParentSize().glassBlur(
+                            hazeState, background, background.copy(alpha = 0.25f), 22.dp, 0f,
+                            HazeProgressive.verticalGradient(startIntensity = 1f, endIntensity = 0f),
+                        ),
                     )
                 }
                 Box(
@@ -269,10 +261,7 @@ fun StatusBarGlass(panelHeight: Dp, modifier: Modifier = Modifier) {
             val shape = RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp)
             var m = modifier.fillMaxWidth().height(panelHeight + 6.dp).clip(shape)
             m = if (canBlur && hazeState != null) {
-                m.hazeEffect(
-                    state = hazeState,
-                    style = HazeStyle(backgroundColor = background, tint = HazeTint(glass.fill), blurRadius = 24.dp, noiseFactor = 0.04f),
-                )
+                m.glassBlur(hazeState, background, glass.fill, 24.dp, 0.04f)
             } else {
                 m.background(background.copy(alpha = 0.9f))
             }
@@ -309,3 +298,22 @@ private fun Modifier.liquidRim(shape: Shape): Modifier = drawWithContent {
         style = Stroke(9f * px),
     )
 }
+
+/** Размытие содержимого, помеченного glassSource (Haze 2.x). */
+private fun Modifier.glassBlur(
+    state: HazeState,
+    background: Color,
+    tint: Color,
+    radius: Dp,
+    noise: Float,
+    progressive: HazeProgressive? = null,
+): Modifier = hazeBlur(
+    input = HazeInput.Sources(state = state),
+    style = HazeBlurStyle {
+        backgroundColor(background)
+        colorEffects(listOf(HazeColorEffect.tint(tint)))
+        blurRadius(radius)
+        noiseFactor(noise)
+        progressive(progressive)
+    },
+)
