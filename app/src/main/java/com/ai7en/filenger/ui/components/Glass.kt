@@ -22,6 +22,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import com.ai7en.filenger.data.StatusStyle
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -39,6 +41,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ai7en.filenger.ui.theme.LocalGlass
 import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
@@ -113,6 +116,7 @@ fun GlassCard(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(28.dp),
     strong: Boolean = false,
+    highlight: Boolean = false,
     blur: Boolean = true,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
@@ -121,7 +125,12 @@ fun GlassCard(
 ) {
     val glass = LocalGlass.current
     val hazeState = LocalHazeState.current
-    val fill = if (strong) glass.fillStrong else glass.fill
+    val primary = MaterialTheme.colorScheme.primary
+    val fill = when {
+        highlight -> androidx.compose.ui.graphics.lerp(glass.fill, primary.copy(alpha = 0.30f), 0.6f)
+        strong -> glass.fillStrong
+        else -> glass.fill
+    }
     val background = MaterialTheme.colorScheme.background
 
     val useBlur = blur && hazeState != null && blurSupported
@@ -147,7 +156,10 @@ fun GlassCard(
     } else {
         m.background(fill)
     }
-    m = m.border(BorderStroke(1.dp, Brush.linearGradient(listOf(glass.strokeBright, glass.stroke))), shape)
+    m = m.border(
+        BorderStroke(if (highlight) 1.5.dp else 1.dp, if (highlight) Brush.linearGradient(listOf(primary.copy(alpha = 0.9f), primary.copy(alpha = 0.4f))) else Brush.linearGradient(listOf(glass.strokeBright, glass.stroke))),
+        shape,
+    )
     if (onClick != null || onLongClick != null) {
         m = m.combinedClickable(onClick = { onClick?.invoke() }, onLongClick = onLongClick)
     }
@@ -172,21 +184,57 @@ fun GlassPill(
     ) { content() }
 }
 
-/** Мягкая «дымка» под системной строкой состояния: список плавно уходит в фон, значки остаются читаемыми. */
+val LocalStatusStyle = staticCompositionLocalOf { StatusStyle.Fade }
+
+/**
+ * Слой под системной строкой состояния. Fade: размытие списка, плавно исчезающее вниз (прогрессивный блюр
+ * на Android 13+, обычный на 12, на старых версиях лёгкая тонировка). Panel: одна скруглённая стеклянная
+ * плашка под строкой состояния, шапкой и вкладками. [panelHeight] — высота шапки вместе со статус-баром.
+ */
 @Composable
-fun StatusBarGlass(modifier: Modifier = Modifier) {
+fun StatusBarGlass(panelHeight: Dp, modifier: Modifier = Modifier) {
     val background = MaterialTheme.colorScheme.background
-    val height = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 14.dp
-    Box(
-        modifier
-            .fillMaxWidth()
-            .height(height)
-            .background(
-                Brush.verticalGradient(
-                    0f to background.copy(alpha = 0.92f),
-                    0.65f to background.copy(alpha = 0.7f),
-                    1f to Color.Transparent,
-                ),
-            ),
-    )
+    val glass = LocalGlass.current
+    val hazeState = LocalHazeState.current
+    val canBlur = hazeState != null && blurSupported
+    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    when (LocalStatusStyle.current) {
+        StatusStyle.Fade -> {
+            val h = statusTop + 36.dp
+            Box(modifier.fillMaxWidth().height(h)) {
+                if (canBlur && hazeState != null) {
+                    Box(
+                        Modifier.matchParentSize().hazeEffect(
+                            state = hazeState,
+                            style = HazeStyle(backgroundColor = background, tint = HazeTint(background.copy(alpha = 0.25f)), blurRadius = 22.dp, noiseFactor = 0f),
+                        ) {
+                            progressive = HazeProgressive.verticalGradient(startIntensity = 1f, endIntensity = 0f)
+                        },
+                    )
+                }
+                Box(
+                    Modifier.matchParentSize().background(
+                        Brush.verticalGradient(
+                            0f to background.copy(alpha = if (canBlur) 0.45f else 0.85f),
+                            0.6f to background.copy(alpha = if (canBlur) 0.18f else 0.55f),
+                            1f to Color.Transparent,
+                        ),
+                    ),
+                )
+            }
+        }
+        StatusStyle.Panel -> {
+            val shape = RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp)
+            var m = modifier.fillMaxWidth().height(panelHeight + 6.dp).clip(shape)
+            m = if (canBlur && hazeState != null) {
+                m.hazeEffect(
+                    state = hazeState,
+                    style = HazeStyle(backgroundColor = background, tint = HazeTint(glass.fill), blurRadius = 24.dp, noiseFactor = 0.04f),
+                )
+            } else {
+                m.background(background.copy(alpha = 0.9f))
+            }
+            Box(m.border(BorderStroke(1.dp, Brush.verticalGradient(listOf(Color.Transparent, glass.strokeBright.copy(alpha = 0.5f)))), shape))
+        }
+    }
 }

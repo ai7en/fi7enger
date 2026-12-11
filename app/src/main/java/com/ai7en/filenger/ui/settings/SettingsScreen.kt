@@ -93,6 +93,23 @@ fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
         }
 
         GlassCard(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.settings_status_bar), style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.size(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(
+                    com.ai7en.filenger.data.StatusStyle.Fade to R.string.status_fade,
+                    com.ai7en.filenger.data.StatusStyle.Panel to R.string.status_panel,
+                ).forEach { (style, label) ->
+                    GlassChip(
+                        selected = settings.statusStyle == style,
+                        onClick = { vm.setStatusStyle(style) },
+                        label = stringResource(label),
+                    )
+                }
+            }
+        }
+
+        GlassCard(Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.settings_palette), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.size(12.dp))
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(16.dp)) {

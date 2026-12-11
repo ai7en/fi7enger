@@ -32,6 +32,7 @@ class SettingsViewModel @Inject constructor(
     fun setPalette(palette: PaletteId) { viewModelScope.launch { repo.setPalette(palette) } }
 
     fun setUseTrash(value: Boolean) { viewModelScope.launch { repo.setUseTrash(value) } }
+    fun setStatusStyle(value: com.ai7en.filenger.data.StatusStyle) { viewModelScope.launch { repo.setStatusStyle(value) } }
 
     private val _trashItems = MutableStateFlow<List<TrashItem>>(emptyList())
     val trashItems: StateFlow<List<TrashItem>> = _trashItems.asStateFlow()

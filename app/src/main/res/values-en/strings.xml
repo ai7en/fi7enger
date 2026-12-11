@@ -153,4 +153,7 @@
     <string name="analyze_title">What takes up space</string>
     <string name="analyze_total">Total: %1$s</string>
     <string name="widget_description">Free space in internal storage</string>
+    <string name="settings_status_bar">Status bar</string>
+    <string name="status_fade">Fading blur</string>
+    <string name="status_panel">Glass panel</string>
 </resources>

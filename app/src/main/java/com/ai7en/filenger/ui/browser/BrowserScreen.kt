@@ -10,6 +10,11 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.material.icons.twotone.Code
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -109,6 +114,7 @@ import com.ai7en.filenger.ui.components.GlassTextField
 import com.ai7en.filenger.ui.components.GlassTextButton
 import com.ai7en.filenger.ui.components.GlassButton
 import com.ai7en.filenger.ui.components.GlassCard
+import com.ai7en.filenger.ui.components.StatusBarGlass
 import com.ai7en.filenger.ui.components.GlassDropdownMenu
 import com.ai7en.filenger.ui.components.GlassIconButton
 import com.ai7en.filenger.ui.components.GlassIconTile
@@ -134,21 +140,24 @@ internal fun formatSize(bytes: Long): String {
     return String.format("%.1f %s", v, units[i])
 }
 
-@Composable
-private fun kindTint(kind: FileKind): androidx.compose.ui.graphics.Color {
-    val c = MaterialTheme.colorScheme
-    return when (kind) {
-        FileKind.Folder, FileKind.Archive, FileKind.Disc -> c.primary
-        FileKind.Audio, FileKind.Video -> c.tertiary
-        FileKind.Image, FileKind.Text -> c.secondary
-        FileKind.Pdf -> c.error
-        FileKind.Other -> c.onSurfaceVariant
-    }
+private val CodeExt = setOf("kt", "kts", "java", "py", "js", "ts", "c", "h", "cpp", "sh", "html", "css", "gradle", "json", "xml", "yml", "yaml")
+
+/** Цвета по типу файла: одинаковы во всех палитрах, чтобы тип читался с первого взгляда в длинном списке. */
+private fun kindTint(file: VFile): Color = when (file.kind()) {
+    FileKind.Folder -> Color(0xFFFFB454)
+    FileKind.Image -> Color(0xFFFF7FB0)
+    FileKind.Video -> Color(0xFFA48BFF)
+    FileKind.Audio -> Color(0xFF4FD9C0)
+    FileKind.Archive -> Color(0xFFFF9A5C)
+    FileKind.Pdf -> Color(0xFFFF6B6B)
+    FileKind.Disc -> Color(0xFFC9A6FF)
+    FileKind.Text -> if (file.extension() in CodeExt) Color(0xFF6FDC8C) else Color(0xFF6FA8FF)
+    FileKind.Other -> Color(0xFF9AA8C0)
 }
 
-private fun iconFor(kind: FileKind): ImageVector = when (kind) {
+private fun iconFor(file: VFile): ImageVector = when (file.kind()) {
     FileKind.Folder -> Icons.TwoTone.Folder
-    FileKind.Text -> Icons.TwoTone.Description
+    FileKind.Text -> if (file.extension() in CodeExt) Icons.TwoTone.Code else Icons.TwoTone.Description
     FileKind.Audio -> Icons.TwoTone.Audiotrack
     FileKind.Video -> Icons.TwoTone.Movie
     FileKind.Image -> Icons.TwoTone.Image
@@ -156,6 +165,23 @@ private fun iconFor(kind: FileKind): ImageVector = when (kind) {
     FileKind.Archive -> Icons.TwoTone.FolderZip
     FileKind.Disc -> Icons.TwoTone.Storage
     FileKind.Other -> Icons.AutoMirrored.TwoTone.InsertDriveFile
+}
+
+/** Бейдж расширения справа в строке. */
+@Composable
+private fun ExtBadge(text: String, tint: Color) {
+    Text(
+        text,
+        Modifier
+            .clip(CircleShape)
+            .background(tint.copy(alpha = 0.16f))
+            .border(1.dp, tint.copy(alpha = 0.5f), CircleShape)
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+        color = tint,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Bold,
+        maxLines = 1,
+    )
 }
 
 @Composable
@@ -222,8 +248,6 @@ fun BrowserScreen(
 
     Box(Modifier.fillMaxSize()) {
         val listTop = topBarHeight + 8.dp
-        // Список обрезается под статус-баром: строки не заезжают под часы и значки.
-        val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         when {
             needsPermission -> PermissionCard(Modifier.padding(top = listTop).padding(horizontal = 16.dp)) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -243,9 +267,9 @@ fun BrowserScreen(
                 Text(stringResource(R.string.files_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             else -> LazyColumn(
-                Modifier.fillMaxSize().padding(top = statusTop).glassSource(),
+                Modifier.fillMaxSize().glassSource(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = (listTop - statusTop).coerceAtLeast(0.dp), bottom = 180.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = listTop, bottom = 180.dp),
             ) {
                 items(state.items, key = { it.path }) { file ->
                     FileRow(
@@ -264,6 +288,7 @@ fun BrowserScreen(
         }
 
         // Шапка и вкладки лежат поверх списка: он прокручивается под размытым стеклом.
+        StatusBarGlass(topBarHeight, Modifier.align(Alignment.TopCenter))
         Column(
             Modifier
                 .align(Alignment.TopCenter)
@@ -480,16 +505,14 @@ private fun FileRow(
     GlassCard(
         modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
-        strong = selected,
+        highlight = selected,
         blur = false,
         onClick = onClick,
         onLongClick = onLongClick,
         contentPadding = 10.dp,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (selected) {
-                GlassIconTile(Icons.TwoTone.Check, MaterialTheme.colorScheme.primary)
-            } else if (showThumbnail && (kind == FileKind.Image || kind == FileKind.Video)) {
+            if (showThumbnail && (kind == FileKind.Image || kind == FileKind.Video)) {
                 AsyncImage(
                     model = File(file.path),
                     contentDescription = null,
@@ -497,7 +520,7 @@ private fun FileRow(
                     modifier = Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)),
                 )
             } else {
-                GlassIconTile(iconFor(kind), kindTint(kind))
+                GlassIconTile(iconFor(file), kindTint(file))
             }
             Spacer(Modifier.size(10.dp))
             Column(Modifier.weight(1f)) {
@@ -511,6 +534,18 @@ private fun FileRow(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            val ext = file.extension().uppercase()
+            if (!file.isDir && ext.isNotEmpty() && ext.length <= 5) {
+                ExtBadge(ext, kindTint(file))
+                Spacer(Modifier.size(4.dp))
+            }
+            if (selected) {
+                Box(
+                    Modifier.size(24.dp).clip(CircleShape)
+                        .background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary.copy(alpha = 0.7f), MaterialTheme.colorScheme.primary))),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.TwoTone.Check, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onPrimary) }
             }
             GlassIconButton(onMore, Icons.TwoTone.MoreVert, stringResource(R.string.action_options))
         }

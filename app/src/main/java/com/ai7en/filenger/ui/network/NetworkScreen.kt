@@ -58,6 +58,7 @@ import com.ai7en.filenger.ui.components.GlassTextField
 import com.ai7en.filenger.ui.components.GlassTextButton
 import com.ai7en.filenger.ui.components.GlassButton
 import com.ai7en.filenger.ui.components.GlassCard
+import com.ai7en.filenger.ui.components.StatusBarGlass
 import com.ai7en.filenger.ui.components.GlassDialog
 
 @Composable
@@ -72,17 +73,15 @@ fun NetworkScreen(onConnected: () -> Unit, vm: NetworkViewModel = hiltViewModel(
 
     Box(Modifier.fillMaxSize()) {
         val listTop = topBarHeight + 8.dp
-        // Список обрезается под статус-баром: строки не заезжают под часы и значки.
-        val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         if (connections.isEmpty()) {
             GlassCard(Modifier.fillMaxWidth().padding(top = listTop).padding(horizontal = 16.dp)) {
                 Text(stringResource(R.string.network_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
             LazyColumn(
-                Modifier.fillMaxSize().padding(top = statusTop).glassSource(),
+                Modifier.fillMaxSize().glassSource(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = (listTop - statusTop).coerceAtLeast(0.dp), bottom = 180.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = listTop, bottom = 180.dp),
             ) {
                 items(connections, key = { it.id }) { c ->
                         GlassCard(
@@ -117,6 +116,7 @@ fun NetworkScreen(onConnected: () -> Unit, vm: NetworkViewModel = hiltViewModel(
             }
         }
 
+        StatusBarGlass(topBarHeight, Modifier.align(Alignment.TopCenter))
         Column(
             Modifier
                 .align(Alignment.TopCenter)

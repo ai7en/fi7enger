@@ -153,4 +153,7 @@
     <string name="analyze_title">Что занимает место</string>
     <string name="analyze_total">Всего: %1$s</string>
     <string name="widget_description">Свободное место во внутренней памяти</string>
+    <string name="settings_status_bar">Строка состояния</string>
+    <string name="status_fade">Растворяющийся блюр</string>
+    <string name="status_panel">Стеклянная панель</string>
 </resources>
