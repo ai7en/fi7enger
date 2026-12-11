@@ -174,12 +174,13 @@ fun GlassCard(
         // Liquid Glass на Haze 2: настоящее преломление фона, блики и хроматическая аберрация на краях.
         useBlur && hazeState != null && liquid -> m.hazeGlass(
             input = HazeInput.Sources(state = hazeState),
-            style = GlassStyle {
-                backgroundColor(background)
-                tint(fill)
+            // Прозрачное стекло без размытия: фон видно сквозь панель, на краях он преломляется.
+            // Лёгкая тонировка нужна только для читаемости текста поверх списка.
+            style = GlassStyle.clear.then {
+                tint(background.copy(alpha = 0.34f))
                 shape(shape as? RoundedCornerShape ?: RoundedCornerShape(28.dp))
                 specularIntensity(0.6f)
-                chromaticAberrationStrength(0.2f)
+                chromaticAberrationStrength(0f)
             },
         )
         useBlur && hazeState != null -> m.glassBlur(hazeState, background, fill, 24.dp, 0.04f)
@@ -202,7 +203,6 @@ fun GlassCard(
         else -> Brush.linearGradient(listOf(glass.strokeBright, glass.stroke))
     }
     m = m.border(BorderStroke(if (highlight) 1.5.dp else if (liquid) 1.2.dp else 1.dp, borderBrush), shape)
-    if (liquid && !useBlur) m = m.liquidRim(shape)
     if (onClick != null || onLongClick != null) {
         val src = interactionSource ?: remember { MutableInteractionSource() }
         m = m.combinedClickable(
@@ -251,7 +251,7 @@ fun StatusBarGlass(panelHeight: Dp, modifier: Modifier = Modifier) {
         StatusStyle.Fade -> {
             val h = statusTop + 36.dp
             Box(modifier.fillMaxWidth().height(h)) {
-                if (canBlur && hazeState != null) {
+                if (canBlur && hazeState != null && glass.design != DesignStyle.LiquidGlass) {
                     Box(
                         Modifier.matchParentSize().glassBlur(
                             hazeState, background, background.copy(alpha = 0.25f), 22.dp, 0f,
@@ -283,34 +283,6 @@ fun StatusBarGlass(panelHeight: Dp, modifier: Modifier = Modifier) {
     }
 }
 
-/**
- * Имитация преломления на краю «жидкого стекла»: цветная кайма (хроматическая аберрация), широкий внутренний
- * блик-мениск и тонкая светлая кромка. Настоящее искажение фона на Android без своего шейдера недоступно.
- */
-private fun Modifier.liquidRim(shape: Shape): Modifier = drawWithContent {
-    drawContent()
-    val outline = shape.createOutline(size, layoutDirection, this)
-    val path = Path().apply {
-        when (outline) {
-            is Outline.Rectangle -> addRect(outline.rect)
-            is Outline.Rounded -> addRoundRect(outline.roundRect)
-            is Outline.Generic -> addPath(outline.path)
-        }
-    }
-    val px = 1.dp.toPx()
-    translate(-1.3f * px, -1.3f * px) { drawPath(path, Color(0x6630E0FF), style = Stroke(1.4f * px)) }
-    translate(1.3f * px, 1.3f * px) { drawPath(path, Color(0x66FF55C8), style = Stroke(1.4f * px)) }
-    drawPath(
-        path,
-        Brush.linearGradient(
-            0f to Color.White.copy(alpha = 0.38f),
-            0.35f to Color.White.copy(alpha = 0.03f),
-            0.65f to Color.White.copy(alpha = 0.03f),
-            1f to Color.White.copy(alpha = 0.24f),
-        ),
-        style = Stroke(9f * px),
-    )
-}
 
 /** Размытие содержимого, помеченного glassSource (Haze 2.x). */
 private fun Modifier.glassBlur(
