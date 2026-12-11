@@ -106,6 +106,7 @@ import com.ai7en.filenger.R
 import com.ai7en.filenger.core.archive.ArchiveManager
 import com.ai7en.filenger.core.fs.FileKind
 import com.ai7en.filenger.core.fs.VFile
+import com.ai7en.filenger.core.fs.extension
 import com.ai7en.filenger.core.fs.kind
 import com.ai7en.filenger.data.SortField
 import com.ai7en.filenger.data.TabInfo
