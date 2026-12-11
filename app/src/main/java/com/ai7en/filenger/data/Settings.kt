@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -48,6 +49,7 @@ data class AppSettings(
     val glassTint: Float = 0.34f,
     val darkFromHour: Int = 20,
     val darkToHour: Int = 7,
+    val pinned: Set<String> = emptySet(),
 )
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
@@ -76,6 +78,7 @@ class SettingsRepository @Inject constructor(
         val glassTint = floatPreferencesKey("glass_tint")
         val darkFrom = intPreferencesKey("dark_from")
         val darkTo = intPreferencesKey("dark_to")
+        val pinned = stringSetPreferencesKey("pinned")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
@@ -96,6 +99,7 @@ class SettingsRepository @Inject constructor(
             glassTint = p[Keys.glassTint] ?: 0.34f,
             darkFromHour = p[Keys.darkFrom] ?: 20,
             darkToHour = p[Keys.darkTo] ?: 7,
+            pinned = p[Keys.pinned] ?: emptySet(),
         )
     }
 
@@ -158,6 +162,13 @@ class SettingsRepository @Inject constructor(
         context.dataStore.edit {
             it[Keys.darkFrom] = from.mod(24)
             it[Keys.darkTo] = to.mod(24)
+        }
+    }
+
+    suspend fun togglePinned(path: String) {
+        context.dataStore.edit {
+            val current = it[Keys.pinned] ?: emptySet()
+            it[Keys.pinned] = if (path in current) current - path else current + path
         }
     }
 }

@@ -58,6 +58,7 @@ data class BrowserState(
     val foldersFirst: Boolean = true,
     val clipCount: Int = 0,
     val clipMove: Boolean = false,
+    val pinned: List<String> = emptyList(),
     @StringRes val message: Int? = null,
 )
 
@@ -119,6 +120,7 @@ class BrowserViewModel @Inject constructor(
                         sortField = s.sortField,
                         sortAscending = s.sortAscending,
                         foldersFirst = s.foldersFirst,
+                        pinned = s.pinned.sorted(),
                     )
                 }
             }
@@ -234,6 +236,17 @@ class BrowserViewModel @Inject constructor(
 
     fun toggleSelect(file: VFile) = _state.update {
         it.copy(selected = if (file.path in it.selected) it.selected - file.path else it.selected + file.path)
+    }
+
+    fun selectAll() = _state.update { it.copy(selected = it.items.map { f -> f.path }.toSet()) }
+
+    fun invertSelection() = _state.update { s ->
+        val all = s.items.map { it.path }.toSet()
+        s.copy(selected = all - s.selected)
+    }
+
+    fun togglePin(path: String) {
+        viewModelScope.launch { settingsRepo.togglePinned(path) }
     }
 
     fun copySelected(move: Boolean) {

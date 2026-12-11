@@ -21,6 +21,7 @@ import com.ai7en.filenger.ui.components.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,7 +64,7 @@ private val navItems = listOf(
 )
 
 @Composable
-fun FilengerRoot() {
+fun FilengerRoot(startRoute: String? = null, onRouteHandled: () -> Unit = {}) {
     val nav = rememberNavController()
     val backStack by nav.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route?.substringBefore('/')
@@ -72,6 +73,16 @@ fun FilengerRoot() {
         popUpTo(nav.graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true
         restoreState = true
+    }
+
+    LaunchedEffect(startRoute) {
+        val target = when (startRoute) {
+            "network" -> Routes.NETWORK
+            "settings" -> Routes.SETTINGS
+            else -> null
+        }
+        if (target != null) go(target)
+        if (startRoute != null) onRouteHandled()
     }
 
     GlassBackground {

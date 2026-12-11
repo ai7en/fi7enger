@@ -203,4 +203,8 @@
     <string name="settings_preview">Предпросмотр</string>
     <string name="action_less">Меньше</string>
     <string name="action_more">Больше</string>
+    <string name="action_select_all">Выбрать всё</string>
+    <string name="action_invert">Инвертировать выбор</string>
+    <string name="action_pin">Закрепить</string>
+    <string name="action_unpin">Открепить</string>
 </resources>

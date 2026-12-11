@@ -203,4 +203,8 @@
     <string name="settings_preview">Preview</string>
     <string name="action_less">Less</string>
     <string name="action_more">More</string>
+    <string name="action_select_all">Select all</string>
+    <string name="action_invert">Invert selection</string>
+    <string name="action_pin">Pin</string>
+    <string name="action_unpin">Unpin</string>
 </resources>

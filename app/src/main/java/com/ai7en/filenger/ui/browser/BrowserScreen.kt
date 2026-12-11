@@ -10,6 +10,10 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import com.ai7en.filenger.ui.components.GlassChip
+import androidx.compose.material.icons.twotone.SwapHoriz
+import androidx.compose.material.icons.twotone.SelectAll
+import androidx.compose.material.icons.twotone.PushPin
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.basicMarquee
@@ -304,6 +308,18 @@ fun BrowserScreen(
             HeaderCard(state, vm::up, vm::refresh, vm::setSort, vm::toggleFoldersFirst, { showSearch = true }, { showAnalyze = true })
             Spacer(Modifier.size(8.dp))
             TabStrip(tabs, vm::selectTab, vm::closeTab, vm::newTab)
+            if (state.pinned.isNotEmpty() && state.isLocal) {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.TwoTone.PushPin, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                    state.pinned.forEach { p ->
+                        GlassChip(state.path == p, { vm.goTo(p) }, p.substringAfterLast('/').ifEmpty { p })
+                    }
+                }
+            }
         }
 
         if (!needsPermission) {
@@ -318,6 +334,8 @@ fun BrowserScreen(
                         onCopy = { vm.copySelected(false) },
                         onCut = { vm.copySelected(true) },
                         showCut = !state.readOnly,
+                        onSelectAll = vm::selectAll,
+                        onInvert = vm::invertSelection,
                         onRename = { renameTarget = vm.selectedFiles().singleOrNull() },
                         onArchive = { vm.archive(vm.selectedFiles()) },
                         onDelete = { deleteTargets = vm.selectedFiles() },
@@ -390,6 +408,9 @@ fun BrowserScreen(
             canExtract = kind == FileKind.Archive && state.isLocal && ArchiveManager.formatOf(f.name) != null,
             canConvert = kind == FileKind.Disc && state.isLocal,
             canArchive = state.isLocal && !state.readOnly,
+            canPin = f.isDir && state.isLocal,
+            pinned = f.path in state.pinned,
+            onPin = { optionsTarget = null; vm.togglePin(f.path) },
             onOpen = { optionsTarget = null; openFile(f) },
             onOpenWith = {
                 optionsTarget = null
@@ -573,12 +594,16 @@ private fun SelectionBar(
     onCopy: () -> Unit,
     onCut: () -> Unit,
     showCut: Boolean,
+    onSelectAll: () -> Unit,
+    onInvert: () -> Unit,
     onRename: () -> Unit,
     onArchive: () -> Unit,
     onDelete: () -> Unit,
 ) {
     GlassCard(shape = RoundedCornerShape(30.dp), strong = true, contentPadding = 6.dp) {
         Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+            GlassIconButton(onSelectAll, Icons.TwoTone.SelectAll, stringResource(R.string.action_select_all))
+            GlassIconButton(onInvert, Icons.TwoTone.SwapHoriz, stringResource(R.string.action_invert))
             GlassIconButton(onCopy, Icons.TwoTone.ContentCopy, stringResource(R.string.action_copy))
             if (showCut) GlassIconButton(onCut, Icons.TwoTone.ContentCut, stringResource(R.string.action_cut))
             if (count == 1) GlassIconButton(onRename, Icons.TwoTone.DriveFileRenameOutline, stringResource(R.string.action_rename))
@@ -598,6 +623,9 @@ private fun FileOptionsDialog(
     canExtract: Boolean,
     canConvert: Boolean,
     canArchive: Boolean,
+    canPin: Boolean,
+    pinned: Boolean,
+    onPin: () -> Unit,
     onOpen: () -> Unit,
     onOpenWith: () -> Unit,
     onExtract: () -> Unit,
@@ -620,6 +648,7 @@ private fun FileOptionsDialog(
             if (canExtract) OptionRow(Icons.TwoTone.Unarchive, stringResource(R.string.action_extract), onExtract)
             if (canConvert) OptionRow(Icons.TwoTone.Autorenew, stringResource(R.string.action_convert), onConvert)
             if (canArchive) OptionRow(Icons.TwoTone.FolderZip, stringResource(R.string.action_archive), onArchive)
+            if (canPin) OptionRow(Icons.TwoTone.PushPin, stringResource(if (pinned) R.string.action_unpin else R.string.action_pin), onPin)
             if (canModify) {
                 OptionRow(Icons.TwoTone.DriveFileRenameOutline, stringResource(R.string.action_rename), onRename)
                 OptionRow(Icons.TwoTone.Delete, stringResource(R.string.action_delete), onDelete, danger = true)

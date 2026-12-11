@@ -1,5 +1,8 @@
 package com.ai7en.filenger
 
+import android.content.Intent
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -24,9 +27,16 @@ import dagger.hilt.android.AndroidEntryPoint
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     private val settingsViewModel: SettingsViewModel by viewModels()
+    private var pendingRoute by mutableStateOf<String?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        pendingRoute = intent.getStringExtra("route")
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        pendingRoute = intent?.getStringExtra("route")
         setContent {
             val settings by settingsViewModel.settings.collectAsStateWithLifecycle()
             val dark = resolveDark(settings)
@@ -40,7 +50,7 @@ class MainActivity : ComponentActivity() {
             }
             LaunchedEffect(settings.highRefresh) { applyRefreshRate(settings.highRefresh) }
             FilengerTheme(settings) {
-                CompositionLocalProvider(LocalStatusStyle provides settings.statusStyle) { FilengerRoot() }
+                CompositionLocalProvider(LocalStatusStyle provides settings.statusStyle) { FilengerRoot(pendingRoute) { pendingRoute = null } }
             }
         }
     }
