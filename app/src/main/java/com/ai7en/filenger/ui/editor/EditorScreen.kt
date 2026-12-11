@@ -11,8 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material.icons.automirrored.twotone.ArrowBack
+import androidx.compose.material.icons.twotone.Save
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -45,7 +45,7 @@ fun EditorScreen(path: String, onBack: () -> Unit, vm: EditorViewModel = hiltVie
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(16.dp)) {
         GlassCard(Modifier.fillMaxWidth(), contentPadding = 8.dp) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                GlassIconButton(onBack, Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back))
+                GlassIconButton(onBack, Icons.AutoMirrored.TwoTone.ArrowBack, stringResource(R.string.action_back))
                 Column(Modifier.weight(1f)) {
                     Text(path.substringAfterLast('/'), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val sub = when {
@@ -61,7 +61,7 @@ fun EditorScreen(path: String, onBack: () -> Unit, vm: EditorViewModel = hiltVie
                         maxLines = 1,
                     )
                 }
-                GlassIconButton({ vm.save(path) }, Icons.Rounded.Save, stringResource(R.string.action_save), enabled = state.loaded && state.dirty && !state.busy)
+                GlassIconButton({ vm.save(path) }, Icons.TwoTone.Save, stringResource(R.string.action_save), enabled = state.loaded && state.dirty && !state.busy)
             }
         }
         Spacer(Modifier.size(12.dp))

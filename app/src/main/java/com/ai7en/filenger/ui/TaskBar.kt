@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.twotone.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -79,7 +79,7 @@ fun TaskBar(modifier: Modifier = Modifier, vm: TasksViewModel = hiltViewModel())
                     if (s.progress >= 0f) LinearProgressIndicator(progress = { s.progress }, modifier = bar, gapSize = 0.dp, drawStopIndicator = {})
                     else LinearProgressIndicator(modifier = bar)
                 }
-                GlassIconButton(vm::cancel, Icons.Rounded.Close, stringResource(R.string.action_cancel))
+                GlassIconButton(vm::cancel, Icons.TwoTone.Close, stringResource(R.string.action_cancel))
             }
         } else {
             Row(Modifier.padding(start = 16.dp, top = 4.dp, bottom = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -91,7 +91,7 @@ fun TaskBar(modifier: Modifier = Modifier, vm: TasksViewModel = hiltViewModel())
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
-                GlassIconButton(vm::dismiss, Icons.Rounded.Close, stringResource(R.string.action_close))
+                GlassIconButton(vm::dismiss, Icons.TwoTone.Close, stringResource(R.string.action_close))
             }
         }
     }

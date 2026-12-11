@@ -14,9 +14,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Cloud
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.twotone.Cloud
+import androidx.compose.material.icons.twotone.Folder
+import androidx.compose.material.icons.twotone.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -57,9 +57,9 @@ private object Routes {
 private data class NavItem(val route: String, val label: Int, val icon: ImageVector)
 
 private val navItems = listOf(
-    NavItem(Routes.BROWSER, R.string.nav_files, Icons.Rounded.Folder),
-    NavItem(Routes.NETWORK, R.string.nav_network, Icons.Rounded.Cloud),
-    NavItem(Routes.SETTINGS, R.string.nav_settings, Icons.Rounded.Settings),
+    NavItem(Routes.BROWSER, R.string.nav_files, Icons.TwoTone.Folder),
+    NavItem(Routes.NETWORK, R.string.nav_network, Icons.TwoTone.Cloud),
+    NavItem(Routes.SETTINGS, R.string.nav_settings, Icons.TwoTone.Settings),
 )
 
 @Composable

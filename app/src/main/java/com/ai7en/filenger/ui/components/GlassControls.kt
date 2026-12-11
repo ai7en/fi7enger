@@ -16,6 +16,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
@@ -34,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -58,9 +69,9 @@ fun GlassButton(
         modifier
             .sizeIn(minHeight = 48.dp)
             .alpha(if (enabled) 1f else 0.4f)
-            .shadow(8.dp, shape, ambientColor = glass.shadow, spotColor = scheme.primary.copy(alpha = 0.5f))
+            .shadow(8.dp, shape, ambientColor = glass.shadow, spotColor = scheme.primary.copy(alpha = 0.45f))
             .clip(shape)
-            .background(Brush.linearGradient(listOf(scheme.primary, scheme.tertiary)))
+            .background(Brush.linearGradient(listOf(lerp(scheme.primary, Color.White, 0.22f), scheme.primary)))
             .border(BorderStroke(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.1f)))), shape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 22.dp, vertical = 10.dp),
@@ -99,7 +110,11 @@ fun GlassIconButton(
                 .border(BorderStroke(1.dp, Brush.linearGradient(listOf(glass.strokeBright, glass.stroke))), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription, Modifier.size(20.dp), tint = if (tint == Color.Unspecified) LocalContentColor.current else tint)
+            if (tint == Color.Unspecified) {
+                GradientIcon(icon, contentDescription, Modifier.size(20.dp), MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary)
+            } else {
+                Icon(icon, contentDescription, Modifier.size(20.dp), tint = tint)
+            }
         }
     }
 }
@@ -116,7 +131,7 @@ fun GlassIconTile(icon: ImageVector, tint: Color, modifier: Modifier = Modifier,
             .border(BorderStroke(1.dp, Brush.linearGradient(listOf(tint.copy(alpha = 0.55f), tint.copy(alpha = 0.12f)))), shape),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, null, Modifier.size(size * 0.55f), tint = tint)
+        GradientIcon(icon, null, Modifier.size(size * 0.55f), lerp(tint, Color.White, 0.35f), tint)
     }
 }
 
@@ -147,7 +162,7 @@ fun GlassSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: 
                 .height(30.dp)
                 .clip(CircleShape)
                 .background(
-                    if (checked) Brush.horizontalGradient(listOf(scheme.primary, scheme.tertiary))
+                    if (checked) Brush.horizontalGradient(listOf(lerp(scheme.primary, Color.White, 0.22f), scheme.primary))
                     else Brush.horizontalGradient(listOf(glass.fillStrong, glass.fill)),
                 )
                 .border(BorderStroke(1.dp, Brush.linearGradient(listOf(glass.strokeBright, glass.stroke))), CircleShape),
@@ -165,7 +180,104 @@ fun GlassSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: 
     }
 }
 
-/** Выпадающее меню: скруглённая панель с градиентной обводкой, как у диалогов. */
+/** Иконка с диагональной градиентной заливкой (двухтоновый значок в общей палитре). */
+@Composable
+fun GradientIcon(icon: ImageVector, contentDescription: String?, modifier: Modifier = Modifier, from: Color, to: Color) {
+    Icon(
+        icon,
+        contentDescription,
+        modifier
+            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+            .drawWithContent {
+                drawContent()
+                drawRect(Brush.linearGradient(listOf(from, to)), blendMode = BlendMode.SrcIn)
+            },
+        tint = Color.Black,
+    )
+}
+
+/** Поле ввода: скруглённое, со стеклянной заливкой и акцентной обводкой при фокусе. */
+@Composable
+fun GlassTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    singleLine: Boolean = true,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    trailingIcon: (@Composable () -> Unit)? = null,
+    readOnly: Boolean = false,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val glass = LocalGlass.current
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        label = label?.let { { Text(it) } },
+        singleLine = singleLine,
+        readOnly = readOnly,
+        visualTransformation = visualTransformation,
+        keyboardOptions = keyboardOptions,
+        trailingIcon = trailingIcon,
+        shape = RoundedCornerShape(20.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = glass.fillStrong,
+            unfocusedContainerColor = glass.fill,
+            focusedBorderColor = scheme.primary,
+            unfocusedBorderColor = glass.stroke,
+            focusedLabelColor = scheme.primary,
+            cursorColor = scheme.primary,
+        ),
+    )
+}
+
+/** Второстепенная кнопка диалога: «таблетка» со стеклянной заливкой и акцентным текстом. */
+@Composable
+fun GlassTextButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val glass = LocalGlass.current
+    Box(
+        modifier
+            .sizeIn(minHeight = 48.dp)
+            .alpha(if (enabled) 1f else 0.4f)
+            .clip(CircleShape)
+            .background(glass.fill)
+            .border(BorderStroke(1.dp, Brush.linearGradient(listOf(glass.strokeBright, glass.stroke))), CircleShape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        CompositionLocalProvider(LocalContentColor provides scheme.primary) {
+            ProvideTextStyle(MaterialTheme.typography.labelLarge) { content() }
+        }
+    }
+}
+
+/** Выбираемая «таблетка» вместо FilterChip: выбранная заливается акцентным градиентом. */
+@Composable
+fun GlassChip(selected: Boolean, onClick: () -> Unit, label: String, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val glass = LocalGlass.current
+    val bg = if (selected) Brush.linearGradient(listOf(lerp(scheme.primary, Color.White, 0.22f), scheme.primary))
+    else Brush.linearGradient(listOf(glass.fillStrong, glass.fill))
+    Box(
+        modifier
+            .sizeIn(minHeight = 48.dp)
+            .padding(vertical = 4.dp)
+            .clip(CircleShape)
+            .background(bg)
+            .border(BorderStroke(1.dp, Brush.linearGradient(listOf(glass.strokeBright, glass.stroke))), CircleShape)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, style = MaterialTheme.typography.labelLarge, color = if (selected) scheme.onPrimary else scheme.onSurface)
+    }
+}
+
+/** Выпадающее меню: прозрачный контейнер, внутри градиентная стеклянная панель с обводкой. */
 @Composable
 fun GlassDropdownMenu(
     expanded: Boolean,
@@ -174,17 +286,27 @@ fun GlassDropdownMenu(
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
     val glass = LocalGlass.current
-    val surface = MaterialTheme.colorScheme.surface
+    val scheme = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(24.dp)
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
-        modifier = modifier,
+        modifier = modifier
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        lerp(scheme.surface, scheme.primary, 0.12f).copy(alpha = 0.97f),
+                        scheme.surface.copy(alpha = 0.97f),
+                    ),
+                ),
+                shape,
+            )
+            .border(BorderStroke(1.dp, Brush.linearGradient(listOf(glass.strokeBright, glass.stroke))), shape),
         offset = DpOffset(0.dp, 4.dp),
-        shape = RoundedCornerShape(24.dp),
-        containerColor = surface.copy(alpha = 0.96f),
+        shape = shape,
+        containerColor = Color.Transparent,
         tonalElevation = 0.dp,
         shadowElevation = 16.dp,
-        border = BorderStroke(1.dp, Brush.linearGradient(listOf(glass.strokeBright, glass.stroke))),
         content = content,
     )
 }

@@ -10,10 +10,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import com.ai7en.filenger.ui.components.StatusBarGlass
 import com.ai7en.filenger.ui.components.glassSource
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -22,10 +24,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Cloud
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Lan
+import androidx.compose.material.icons.twotone.Add
+import androidx.compose.material.icons.twotone.Cloud
+import androidx.compose.material.icons.twotone.Delete
+import androidx.compose.material.icons.twotone.Lan
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -51,6 +53,10 @@ import com.ai7en.filenger.ui.components.GlassIconButton
 import com.ai7en.filenger.data.ConnType
 import com.ai7en.filenger.data.ConnectionEntity
 import com.ai7en.filenger.ui.components.GlassAlertDialog
+import com.ai7en.filenger.ui.components.GlassChip
+import com.ai7en.filenger.ui.components.GlassTextField
+import com.ai7en.filenger.ui.components.GlassTextButton
+import com.ai7en.filenger.ui.components.GlassButton
 import com.ai7en.filenger.ui.components.GlassCard
 import com.ai7en.filenger.ui.components.GlassDialog
 
@@ -66,15 +72,17 @@ fun NetworkScreen(onConnected: () -> Unit, vm: NetworkViewModel = hiltViewModel(
 
     Box(Modifier.fillMaxSize()) {
         val listTop = topBarHeight + 8.dp
+        // Список обрезается под статус-баром: строки не заезжают под часы и значки.
+        val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         if (connections.isEmpty()) {
             GlassCard(Modifier.fillMaxWidth().padding(top = listTop).padding(horizontal = 16.dp)) {
                 Text(stringResource(R.string.network_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
             LazyColumn(
-                Modifier.fillMaxSize().glassSource(),
+                Modifier.fillMaxSize().padding(top = statusTop).glassSource(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = listTop, bottom = 180.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = (listTop - statusTop).coerceAtLeast(0.dp), bottom = 180.dp),
             ) {
                 items(connections, key = { it.id }) { c ->
                         GlassCard(
@@ -87,7 +95,7 @@ fun NetworkScreen(onConnected: () -> Unit, vm: NetworkViewModel = hiltViewModel(
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
-                                    if (c.type == ConnType.SMB) Icons.Rounded.Lan else Icons.Rounded.Cloud,
+                                    if (c.type == ConnType.SMB) Icons.TwoTone.Lan else Icons.TwoTone.Cloud,
                                     null,
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(28.dp),
@@ -102,14 +110,13 @@ fun NetworkScreen(onConnected: () -> Unit, vm: NetworkViewModel = hiltViewModel(
                                         maxLines = 1,
                                     )
                                 }
-                                GlassIconButton({ vm.delete(c) }, Icons.Rounded.Delete, stringResource(R.string.action_delete), tint = MaterialTheme.colorScheme.error)
+                                GlassIconButton({ vm.delete(c) }, Icons.TwoTone.Delete, stringResource(R.string.action_delete), tint = MaterialTheme.colorScheme.error)
                             }
                         }
                 }
             }
         }
 
-        StatusBarGlass(Modifier.align(Alignment.TopCenter))
         Column(
             Modifier
                 .align(Alignment.TopCenter)
@@ -129,7 +136,7 @@ fun NetworkScreen(onConnected: () -> Unit, vm: NetworkViewModel = hiltViewModel(
             strong = true,
             onClick = { editing = ConnectionEntity(name = "", type = ConnType.FTP, host = "", port = 21, user = "", password = "") },
             contentPadding = 14.dp,
-        ) { Icon(Icons.Rounded.Add, stringResource(R.string.action_add)) }
+        ) { Icon(Icons.TwoTone.Add, stringResource(R.string.action_add)) }
 
         if (busy) CircularProgressIndicator(Modifier.align(Alignment.Center))
     }
@@ -145,7 +152,7 @@ fun NetworkScreen(onConnected: () -> Unit, vm: NetworkViewModel = hiltViewModel(
         GlassAlertDialog(
             onDismissRequest = vm::dismissError,
             text = { Text(it) },
-            confirmButton = { TextButton(vm::dismissError) { Text(stringResource(R.string.action_ok)) } },
+            confirmButton = { GlassButton(vm::dismissError) { Text(stringResource(R.string.action_ok)) } },
         )
     }
 }
@@ -178,36 +185,36 @@ private fun ConnectionDialog(initial: ConnectionEntity, onDismiss: () -> Unit, o
                         ConnType.FTPS to R.string.type_ftps,
                         ConnType.SMB to R.string.type_smb,
                     ).forEach { (t, label) ->
-                        FilterChip(
+                        GlassChip(
                             selected = type == t,
                             onClick = {
                                 type = t
                                 port = defaultPort(t).toString()
                             },
-                            label = { Text(stringResource(label)) },
+                            label = stringResource(label),
                         )
                     }
                 }
-                OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.field_name)) }, singleLine = true)
-                OutlinedTextField(host, { host = it }, label = { Text(stringResource(R.string.field_host)) }, singleLine = true)
+                GlassTextField(name, { name = it }, Modifier.fillMaxWidth(), label = stringResource(R.string.field_name))
+                GlassTextField(host, { host = it }, Modifier.fillMaxWidth(), label = stringResource(R.string.field_host))
                 if (type != ConnType.SMB) {
-                    OutlinedTextField(port, { port = it.filter(Char::isDigit) }, label = { Text(stringResource(R.string.field_port)) }, singleLine = true)
+                    GlassTextField(port, { port = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), label = stringResource(R.string.field_port))
                 } else {
-                    OutlinedTextField(share, { share = it }, label = { Text(stringResource(R.string.field_share)) }, singleLine = true)
-                    OutlinedTextField(domain, { domain = it }, label = { Text(stringResource(R.string.field_domain)) }, singleLine = true)
+                    GlassTextField(share, { share = it }, Modifier.fillMaxWidth(), label = stringResource(R.string.field_share))
+                    GlassTextField(domain, { domain = it }, Modifier.fillMaxWidth(), label = stringResource(R.string.field_domain))
                 }
-                OutlinedTextField(user, { user = it }, label = { Text(stringResource(R.string.field_user)) }, singleLine = true)
-                OutlinedTextField(
+                GlassTextField(user, { user = it }, Modifier.fillMaxWidth(), label = stringResource(R.string.field_user))
+                GlassTextField(
                     password,
                     { password = it },
-                    label = { Text(stringResource(R.string.field_password)) },
-                    singleLine = true,
+                    Modifier.fillMaxWidth(),
+                    label = stringResource(R.string.field_password),
                     visualTransformation = PasswordVisualTransformation(),
                 )
             }
         },
         confirmButton = {
-            TextButton({
+            GlassButton({
                 if (host.isNotBlank() && (type != ConnType.SMB || share.isNotBlank())) {
                     onSave(
                         initial.copy(
@@ -224,6 +231,6 @@ private fun ConnectionDialog(initial: ConnectionEntity, onDismiss: () -> Unit, o
                 }
             }) { Text(stringResource(R.string.action_save)) }
         },
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+        dismissButton = { GlassTextButton(onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }

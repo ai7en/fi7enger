@@ -37,6 +37,9 @@ import com.ai7en.filenger.R
 import com.ai7en.filenger.core.fs.VFile
 import com.ai7en.filenger.core.fs.parentOf
 import com.ai7en.filenger.ui.components.GlassDialog
+import com.ai7en.filenger.ui.components.GlassTextButton
+import com.ai7en.filenger.ui.components.GlassTextField
+import com.ai7en.filenger.ui.components.GlassChip
 import kotlinx.coroutines.delay
 
 private fun filterLabel(f: SearchFilter): Int = when (f) {
@@ -65,16 +68,15 @@ fun SearchDialog(vm: BrowserViewModel, onDismiss: () -> Unit) {
     GlassDialog(onDismiss) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.action_search), style = MaterialTheme.typography.titleLarge)
-            OutlinedTextField(
+            GlassTextField(
                 query,
                 { query = it },
                 Modifier.fillMaxWidth(),
-                singleLine = true,
-                placeholder = { Text(stringResource(R.string.search_hint)) },
+                label = stringResource(R.string.search_hint),
             )
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SearchFilter.entries.forEach {
-                    FilterChip(filter == it, { filter = it }, label = { Text(stringResource(filterLabel(it))) })
+                    GlassChip(filter == it, { filter = it }, stringResource(filterLabel(it)))
                 }
             }
             if (state.running) LinearProgressIndicator(Modifier.fillMaxWidth().clip(CircleShape))
@@ -97,7 +99,7 @@ fun SearchDialog(vm: BrowserViewModel, onDismiss: () -> Unit) {
                 )
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onDismiss) { Text(stringResource(R.string.action_close)) }
+                GlassTextButton(onDismiss) { Text(stringResource(R.string.action_close)) }
             }
         }
     }
@@ -157,7 +159,7 @@ fun AnalyzeDialog(vm: BrowserViewModel, onDismiss: () -> Unit) {
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onDismiss) { Text(stringResource(R.string.action_close)) }
+                GlassTextButton(onDismiss) { Text(stringResource(R.string.action_close)) }
             }
         }
     }

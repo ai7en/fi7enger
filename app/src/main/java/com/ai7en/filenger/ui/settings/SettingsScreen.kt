@@ -46,6 +46,7 @@ import com.ai7en.filenger.data.PaletteId
 import com.ai7en.filenger.data.ThemeMode
 import com.ai7en.filenger.ui.components.GlassButton
 import com.ai7en.filenger.ui.components.GlassCard
+import com.ai7en.filenger.ui.components.GlassChip
 import com.ai7en.filenger.ui.components.GlassSwitch
 import com.ai7en.filenger.ui.theme.Palettes
 
@@ -82,10 +83,10 @@ fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
                     ThemeMode.Light to R.string.theme_light,
                     ThemeMode.Dark to R.string.theme_dark,
                 ).forEach { (mode, label) ->
-                    FilterChip(
+                    GlassChip(
                         selected = settings.themeMode == mode,
                         onClick = { vm.setTheme(mode) },
-                        label = { Text(stringResource(label)) },
+                        label = stringResource(label),
                     )
                 }
             }

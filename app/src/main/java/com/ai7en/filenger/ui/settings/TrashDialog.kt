@@ -9,8 +9,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DeleteForever
-import androidx.compose.material.icons.rounded.RestoreFromTrash
+import androidx.compose.material.icons.twotone.DeleteForever
+import androidx.compose.material.icons.twotone.RestoreFromTrash
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -26,6 +26,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import com.ai7en.filenger.R
 import com.ai7en.filenger.ui.components.GlassIconButton
+import com.ai7en.filenger.ui.components.GlassTextButton
 import com.ai7en.filenger.ui.components.GlassDialog
 
 /** Содержимое корзины: восстановить, удалить навсегда или очистить всё. */
@@ -51,17 +52,17 @@ fun TrashDialog(vm: SettingsViewModel, onDismiss: () -> Unit) {
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                            GlassIconButton({ vm.restore(item) }, Icons.Rounded.RestoreFromTrash, stringResource(R.string.trash_restore), tint = MaterialTheme.colorScheme.primary)
-                            GlassIconButton({ vm.deleteForever(item) }, Icons.Rounded.DeleteForever, stringResource(R.string.trash_delete_forever), tint = MaterialTheme.colorScheme.error)
+                            GlassIconButton({ vm.restore(item) }, Icons.TwoTone.RestoreFromTrash, stringResource(R.string.trash_restore), tint = MaterialTheme.colorScheme.primary)
+                            GlassIconButton({ vm.deleteForever(item) }, Icons.TwoTone.DeleteForever, stringResource(R.string.trash_delete_forever), tint = MaterialTheme.colorScheme.error)
                         }
                     }
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                if (items.isNotEmpty()) TextButton({ vm.emptyTrash() }) {
+                if (items.isNotEmpty()) GlassTextButton({ vm.emptyTrash() }) {
                     Text(stringResource(R.string.trash_clear), color = MaterialTheme.colorScheme.error)
                 }
-                TextButton(onDismiss) { Text(stringResource(R.string.action_close)) }
+                GlassTextButton(onDismiss) { Text(stringResource(R.string.action_close)) }
             }
         }
     }

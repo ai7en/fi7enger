@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.twotone.ArrowBack
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -60,7 +60,7 @@ fun ImageScreen(path: String, onBack: () -> Unit, vm: ResolverViewModel = hiltVi
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(16.dp)) {
         GlassCard(Modifier.fillMaxWidth(), contentPadding = 8.dp) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                GlassIconButton(onBack, Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back))
+                GlassIconButton(onBack, Icons.AutoMirrored.TwoTone.ArrowBack, stringResource(R.string.action_back))
                 Text(
                     path.substringAfterLast('/'),
                     style = MaterialTheme.typography.titleMedium,

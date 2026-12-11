@@ -24,6 +24,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -31,34 +34,34 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.automirrored.rounded.Sort
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.DonutLarge
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.ContentCut
-import androidx.compose.material.icons.rounded.ContentPaste
-import androidx.compose.material.icons.rounded.Audiotrack
-import androidx.compose.material.icons.rounded.Autorenew
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.CreateNewFolder
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.DriveFileRenameOutline
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.FolderZip
-import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.PictureAsPdf
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Storage
-import androidx.compose.material.icons.rounded.Unarchive
+import androidx.compose.material.icons.automirrored.twotone.InsertDriveFile
+import androidx.compose.material.icons.automirrored.twotone.OpenInNew
+import androidx.compose.material.icons.automirrored.twotone.Sort
+import androidx.compose.material.icons.twotone.ArrowDownward
+import androidx.compose.material.icons.twotone.ArrowUpward
+import androidx.compose.material.icons.twotone.Add
+import androidx.compose.material.icons.twotone.Close
+import androidx.compose.material.icons.twotone.DonutLarge
+import androidx.compose.material.icons.twotone.Search
+import androidx.compose.material.icons.twotone.ContentCopy
+import androidx.compose.material.icons.twotone.ContentCut
+import androidx.compose.material.icons.twotone.ContentPaste
+import androidx.compose.material.icons.twotone.Audiotrack
+import androidx.compose.material.icons.twotone.Autorenew
+import androidx.compose.material.icons.twotone.Check
+import androidx.compose.material.icons.twotone.CreateNewFolder
+import androidx.compose.material.icons.twotone.Delete
+import androidx.compose.material.icons.twotone.Description
+import androidx.compose.material.icons.twotone.DriveFileRenameOutline
+import androidx.compose.material.icons.twotone.Folder
+import androidx.compose.material.icons.twotone.FolderZip
+import androidx.compose.material.icons.twotone.Image
+import androidx.compose.material.icons.twotone.Movie
+import androidx.compose.material.icons.twotone.MoreVert
+import androidx.compose.material.icons.twotone.PictureAsPdf
+import androidx.compose.material.icons.twotone.Refresh
+import androidx.compose.material.icons.twotone.Storage
+import androidx.compose.material.icons.twotone.Unarchive
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -102,13 +105,14 @@ import com.ai7en.filenger.core.fs.kind
 import com.ai7en.filenger.data.SortField
 import com.ai7en.filenger.data.TabInfo
 import com.ai7en.filenger.ui.components.GlassAlertDialog
+import com.ai7en.filenger.ui.components.GlassTextField
+import com.ai7en.filenger.ui.components.GlassTextButton
 import com.ai7en.filenger.ui.components.GlassButton
 import com.ai7en.filenger.ui.components.GlassCard
 import com.ai7en.filenger.ui.components.GlassDropdownMenu
 import com.ai7en.filenger.ui.components.GlassIconButton
 import com.ai7en.filenger.ui.components.GlassIconTile
 import com.ai7en.filenger.ui.components.GlassDialog
-import com.ai7en.filenger.ui.components.StatusBarGlass
 import com.ai7en.filenger.ui.components.glassSource
 import com.ai7en.filenger.ui.convert.ConvertDialog
 import com.ai7en.filenger.ui.openWith
@@ -143,15 +147,15 @@ private fun kindTint(kind: FileKind): androidx.compose.ui.graphics.Color {
 }
 
 private fun iconFor(kind: FileKind): ImageVector = when (kind) {
-    FileKind.Folder -> Icons.Rounded.Folder
-    FileKind.Text -> Icons.Rounded.Description
-    FileKind.Audio -> Icons.Rounded.Audiotrack
-    FileKind.Video -> Icons.Rounded.Movie
-    FileKind.Image -> Icons.Rounded.Image
-    FileKind.Pdf -> Icons.Rounded.PictureAsPdf
-    FileKind.Archive -> Icons.Rounded.FolderZip
-    FileKind.Disc -> Icons.Rounded.Storage
-    FileKind.Other -> Icons.AutoMirrored.Rounded.InsertDriveFile
+    FileKind.Folder -> Icons.TwoTone.Folder
+    FileKind.Text -> Icons.TwoTone.Description
+    FileKind.Audio -> Icons.TwoTone.Audiotrack
+    FileKind.Video -> Icons.TwoTone.Movie
+    FileKind.Image -> Icons.TwoTone.Image
+    FileKind.Pdf -> Icons.TwoTone.PictureAsPdf
+    FileKind.Archive -> Icons.TwoTone.FolderZip
+    FileKind.Disc -> Icons.TwoTone.Storage
+    FileKind.Other -> Icons.AutoMirrored.TwoTone.InsertDriveFile
 }
 
 @Composable
@@ -218,6 +222,8 @@ fun BrowserScreen(
 
     Box(Modifier.fillMaxSize()) {
         val listTop = topBarHeight + 8.dp
+        // Список обрезается под статус-баром: строки не заезжают под часы и значки.
+        val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         when {
             needsPermission -> PermissionCard(Modifier.padding(top = listTop).padding(horizontal = 16.dp)) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -237,9 +243,9 @@ fun BrowserScreen(
                 Text(stringResource(R.string.files_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             else -> LazyColumn(
-                Modifier.fillMaxSize().glassSource(),
+                Modifier.fillMaxSize().padding(top = statusTop).glassSource(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = listTop, bottom = 180.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = (listTop - statusTop).coerceAtLeast(0.dp), bottom = 180.dp),
             ) {
                 items(state.items, key = { it.path }) { file ->
                     FileRow(
@@ -258,7 +264,6 @@ fun BrowserScreen(
         }
 
         // Шапка и вкладки лежат поверх списка: он прокручивается под размытым стеклом.
-        StatusBarGlass(Modifier.align(Alignment.TopCenter))
         Column(
             Modifier
                 .align(Alignment.TopCenter)
@@ -298,13 +303,13 @@ fun BrowserScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    Icon(Icons.Rounded.ContentPaste, null)
+                                    Icon(Icons.TwoTone.ContentPaste, null)
                                     Text(
                                         stringResource(R.string.action_paste) + " (${state.clipCount})",
                                         style = MaterialTheme.typography.labelLarge,
                                     )
                                 }
-                                GlassIconButton(vm::clearClip, Icons.Rounded.Close, stringResource(R.string.clip_clear))
+                                GlassIconButton(vm::clearClip, Icons.TwoTone.Close, stringResource(R.string.clip_clear))
                             }
                         }
                     }
@@ -313,7 +318,7 @@ fun BrowserScreen(
                         strong = true,
                         onClick = { showNewFolder = true },
                         contentPadding = 14.dp,
-                    ) { Icon(Icons.Rounded.CreateNewFolder, stringResource(R.string.action_new_folder)) }
+                    ) { Icon(Icons.TwoTone.CreateNewFolder, stringResource(R.string.action_new_folder)) }
                 }
             }
         }
@@ -340,9 +345,9 @@ fun BrowserScreen(
             onDismissRequest = { deleteTargets = null },
             text = { Text(stringResource(R.string.files_delete_confirm, targets.size)) },
             confirmButton = {
-                TextButton({ vm.delete(targets); deleteTargets = null }) { Text(stringResource(R.string.action_delete)) }
+                GlassButton({ vm.delete(targets); deleteTargets = null }) { Text(stringResource(R.string.action_delete)) }
             },
-            dismissButton = { TextButton({ deleteTargets = null }) { Text(stringResource(R.string.action_cancel)) } },
+            dismissButton = { GlassTextButton({ deleteTargets = null }) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
     optionsTarget?.let { f ->
@@ -379,14 +384,14 @@ fun BrowserScreen(
         GlassAlertDialog(
             onDismissRequest = vm::clearMessage,
             text = { Text(stringResource(it)) },
-            confirmButton = { TextButton(vm::clearMessage) { Text(stringResource(R.string.action_ok)) } },
+            confirmButton = { GlassButton(vm::clearMessage) { Text(stringResource(R.string.action_ok)) } },
         )
     }
     state.dialogError?.let {
         GlassAlertDialog(
             onDismissRequest = vm::clearDialogError,
             text = { Text(it) },
-            confirmButton = { TextButton(vm::clearDialogError) { Text(stringResource(R.string.action_ok)) } },
+            confirmButton = { GlassButton(vm::clearDialogError) { Text(stringResource(R.string.action_ok)) } },
         )
     }
 }
@@ -402,9 +407,9 @@ private fun HeaderCard(
     onAnalyze: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
-    GlassCard(Modifier.fillMaxWidth(), contentPadding = 8.dp) {
+    GlassCard(Modifier.fillMaxWidth(), strong = true, contentPadding = 8.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            GlassIconButton(onUp, Icons.Rounded.ArrowUpward, stringResource(R.string.action_up), enabled = !state.atRoot || state.nested)
+            GlassIconButton(onUp, Icons.TwoTone.ArrowUpward, stringResource(R.string.action_up), enabled = !state.atRoot || state.nested)
             Spacer(Modifier.size(6.dp))
             Column(Modifier.weight(1f)) {
                 val title = if (state.selected.isNotEmpty()) stringResource(R.string.files_selected, state.selected.size)
@@ -419,10 +424,10 @@ private fun HeaderCard(
                 )
                 if (state.isLocal && !state.nested) StorageInfo(state.path)
             }
-            GlassIconButton(onSearch, Icons.Rounded.Search, stringResource(R.string.action_search))
+            GlassIconButton(onSearch, Icons.TwoTone.Search, stringResource(R.string.action_search))
             Spacer(Modifier.size(4.dp))
             Box {
-                GlassIconButton({ menu = true }, Icons.AutoMirrored.Rounded.Sort, stringResource(R.string.sort_title))
+                GlassIconButton({ menu = true }, Icons.AutoMirrored.TwoTone.Sort, stringResource(R.string.sort_title))
                 GlassDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     listOf(
                         SortField.Name to R.string.sort_name,
@@ -434,7 +439,7 @@ private fun HeaderCard(
                             text = { Text(stringResource(label)) },
                             trailingIcon = {
                                 if (state.sortField == field) Icon(
-                                    if (state.sortAscending) Icons.Rounded.ArrowUpward else Icons.Rounded.ArrowDownward,
+                                    if (state.sortAscending) Icons.TwoTone.ArrowUpward else Icons.TwoTone.ArrowDownward,
                                     null,
                                 )
                             },
@@ -444,19 +449,19 @@ private fun HeaderCard(
                     HorizontalDivider()
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.sort_folders_first)) },
-                        trailingIcon = { if (state.foldersFirst) Icon(Icons.Rounded.Check, null) },
+                        trailingIcon = { if (state.foldersFirst) Icon(Icons.TwoTone.Check, null) },
                         onClick = onFoldersFirst,
                     )
                     HorizontalDivider()
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.menu_analyze)) },
-                        leadingIcon = { Icon(Icons.Rounded.DonutLarge, null) },
+                        leadingIcon = { Icon(Icons.TwoTone.DonutLarge, null) },
                         onClick = { menu = false; onAnalyze() },
                     )
                 }
             }
             Spacer(Modifier.size(4.dp))
-            GlassIconButton(onRefresh, Icons.Rounded.Refresh, stringResource(R.string.action_refresh))
+            GlassIconButton(onRefresh, Icons.TwoTone.Refresh, stringResource(R.string.action_refresh))
         }
     }
 }
@@ -483,7 +488,7 @@ private fun FileRow(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (selected) {
-                GlassIconTile(Icons.Rounded.Check, MaterialTheme.colorScheme.primary)
+                GlassIconTile(Icons.TwoTone.Check, MaterialTheme.colorScheme.primary)
             } else if (showThumbnail && (kind == FileKind.Image || kind == FileKind.Video)) {
                 AsyncImage(
                     model = File(file.path),
@@ -507,7 +512,7 @@ private fun FileRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            GlassIconButton(onMore, Icons.Rounded.MoreVert, stringResource(R.string.action_options))
+            GlassIconButton(onMore, Icons.TwoTone.MoreVert, stringResource(R.string.action_options))
         }
     }
 }
@@ -524,11 +529,11 @@ private fun SelectionBar(
 ) {
     GlassCard(shape = RoundedCornerShape(30.dp), strong = true, contentPadding = 6.dp) {
         Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-            GlassIconButton(onCopy, Icons.Rounded.ContentCopy, stringResource(R.string.action_copy))
-            if (showCut) GlassIconButton(onCut, Icons.Rounded.ContentCut, stringResource(R.string.action_cut))
-            if (count == 1) GlassIconButton(onRename, Icons.Rounded.DriveFileRenameOutline, stringResource(R.string.action_rename))
-            GlassIconButton(onArchive, Icons.Rounded.FolderZip, stringResource(R.string.action_archive))
-            GlassIconButton(onDelete, Icons.Rounded.Delete, stringResource(R.string.action_delete), tint = MaterialTheme.colorScheme.error)
+            GlassIconButton(onCopy, Icons.TwoTone.ContentCopy, stringResource(R.string.action_copy))
+            if (showCut) GlassIconButton(onCut, Icons.TwoTone.ContentCut, stringResource(R.string.action_cut))
+            if (count == 1) GlassIconButton(onRename, Icons.TwoTone.DriveFileRenameOutline, stringResource(R.string.action_rename))
+            GlassIconButton(onArchive, Icons.TwoTone.FolderZip, stringResource(R.string.action_archive))
+            GlassIconButton(onDelete, Icons.TwoTone.Delete, stringResource(R.string.action_delete), tint = MaterialTheme.colorScheme.error)
         }
     }
 }
@@ -560,14 +565,14 @@ private fun FileOptionsDialog(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
             )
-            if (canOpen) OptionRow(Icons.AutoMirrored.Rounded.OpenInNew, stringResource(R.string.action_open), onOpen)
-            if (canOpenWith) OptionRow(Icons.AutoMirrored.Rounded.OpenInNew, stringResource(R.string.action_open_with), onOpenWith)
-            if (canExtract) OptionRow(Icons.Rounded.Unarchive, stringResource(R.string.action_extract), onExtract)
-            if (canConvert) OptionRow(Icons.Rounded.Autorenew, stringResource(R.string.action_convert), onConvert)
-            if (canArchive) OptionRow(Icons.Rounded.FolderZip, stringResource(R.string.action_archive), onArchive)
+            if (canOpen) OptionRow(Icons.AutoMirrored.TwoTone.OpenInNew, stringResource(R.string.action_open), onOpen)
+            if (canOpenWith) OptionRow(Icons.AutoMirrored.TwoTone.OpenInNew, stringResource(R.string.action_open_with), onOpenWith)
+            if (canExtract) OptionRow(Icons.TwoTone.Unarchive, stringResource(R.string.action_extract), onExtract)
+            if (canConvert) OptionRow(Icons.TwoTone.Autorenew, stringResource(R.string.action_convert), onConvert)
+            if (canArchive) OptionRow(Icons.TwoTone.FolderZip, stringResource(R.string.action_archive), onArchive)
             if (canModify) {
-                OptionRow(Icons.Rounded.DriveFileRenameOutline, stringResource(R.string.action_rename), onRename)
-                OptionRow(Icons.Rounded.Delete, stringResource(R.string.action_delete), onDelete, danger = true)
+                OptionRow(Icons.TwoTone.DriveFileRenameOutline, stringResource(R.string.action_rename), onRename)
+                OptionRow(Icons.TwoTone.Delete, stringResource(R.string.action_delete), onDelete, danger = true)
             }
         }
     }
@@ -603,11 +608,11 @@ fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, onConfirm:
     GlassAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { OutlinedTextField(text, { text = it }, singleLine = true) },
+        text = { GlassTextField(text, { text = it }, Modifier.fillMaxWidth()) },
         confirmButton = {
-            TextButton({ if (text.isNotBlank()) onConfirm(text.trim()) }) { Text(stringResource(R.string.action_ok)) }
+            GlassButton({ if (text.isNotBlank()) onConfirm(text.trim()) }) { Text(stringResource(R.string.action_ok)) }
         },
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+        dismissButton = { GlassTextButton(onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
 
@@ -654,7 +659,7 @@ private fun TabStrip(
                     )
                     if (tabs.size > 1) {
                         IconButton({ onClose(tab.id) }, Modifier.size(48.dp)) {
-                            Icon(Icons.Rounded.Close, closeText, Modifier.size(18.dp))
+                            Icon(Icons.TwoTone.Close, closeText, Modifier.size(18.dp))
                         }
                     }
                 }
@@ -662,7 +667,7 @@ private fun TabStrip(
         }
         GlassCard(shape = CircleShape, onClick = onNew, contentPadding = 0.dp) {
             Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Add, stringResource(R.string.tab_new), Modifier.size(22.dp))
+                Icon(Icons.TwoTone.Add, stringResource(R.string.tab_new), Modifier.size(22.dp))
             }
         }
     }

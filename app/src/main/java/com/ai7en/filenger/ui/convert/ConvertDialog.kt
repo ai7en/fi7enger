@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.ai7en.filenger.ui.components.GlassButton
+import com.ai7en.filenger.ui.components.GlassTextButton
 import com.ai7en.filenger.ui.components.GlassDialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -63,7 +64,7 @@ fun ConvertDialog(path: String, onDismiss: () -> Unit, vm: ConverterViewModel = 
             }
             Spacer(Modifier.size(2.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
+                GlassTextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
             }
         }
     }
