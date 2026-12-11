@@ -101,8 +101,7 @@ fun SearchDialog(vm: BrowserViewModel, onDismiss: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                GlassTextButton(onDuplicates) { Text(stringResource(R.string.duplicates_title)) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 GlassTextButton(onDismiss) { Text(stringResource(R.string.action_close)) }
             }
         }
@@ -209,7 +208,8 @@ fun AnalyzeDialog(vm: BrowserViewModel, onDuplicates: () -> Unit, onDismiss: () 
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                GlassTextButton(onDuplicates) { Text(stringResource(R.string.duplicates_title)) }
                 GlassTextButton(onDismiss) { Text(stringResource(R.string.action_close)) }
             }
         }
