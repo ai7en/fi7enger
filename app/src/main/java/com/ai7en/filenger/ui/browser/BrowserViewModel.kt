@@ -37,6 +37,10 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
+import com.ai7en.filenger.core.fs.IsoFs
+import com.ai7en.filenger.core.fs.VFileSystem
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 data class BrowserState(
@@ -70,7 +74,10 @@ data class SizeEntry(val file: VFile, val size: Long)
 
 data class AnalyzeState(val running: Boolean = false, val entries: List<SizeEntry> = emptyList(), val total: Long = 0)
 
+data class DupState(val running: Boolean = false, val groups: List<List<VFile>> = emptyList(), val wasted: Long = 0)
+
 private const val SEARCH_LIMIT = 300
+private const val DUP_LIMIT = 50_000
 
 @HiltViewModel
 class BrowserViewModel @Inject constructor(
@@ -402,6 +409,100 @@ class BrowserViewModel @Inject constructor(
                 // Недоступная папка: показываем то, что успели посчитать.
             } finally {
                 _analyze.update { it.copy(running = false) }
+            }
+        }
+    }
+
+    private val _dups = MutableStateFlow(DupState())
+    val dupState: StateFlow<DupState> = _dups.asStateFlow()
+    private var dupJob: Job? = null
+
+    fun cancelDuplicates() {
+        dupJob?.cancel()
+    }
+
+    /** Ищет одинаковые файлы в текущей папке и глубже: сначала по размеру, затем по SHA-1. */
+    fun findDuplicates() {
+        dupJob?.cancel()
+        val fs = active.fs
+        val start = _state.value.path
+        dupJob = viewModelScope.launch {
+            _dups.value = DupState(running = true)
+            try {
+                withContext(Dispatchers.IO) {
+                    val bySize = HashMap<Long, MutableList<VFile>>()
+                    val stack = ArrayDeque<String>().apply { add(start) }
+                    var count = 0
+                    while (stack.isNotEmpty() && count < DUP_LIMIT) {
+                        ensureActive()
+                        val dir = stack.removeLast()
+                        for (c in runCatching { fs.list(dir) }.getOrDefault(emptyList())) {
+                            if (c.isDir) stack.add(c.path)
+                            else if (c.size > 0) {
+                                bySize.getOrPut(c.size) { mutableListOf() } += c
+                                count++
+                            }
+                        }
+                    }
+                    val groups = mutableListOf<List<VFile>>()
+                    for (candidates in bySize.values.filter { it.size > 1 }) {
+                        val byHash = HashMap<String, MutableList<VFile>>()
+                        for (f in candidates) {
+                            ensureActive()
+                            val h = runCatching { sha1(fs, f) }.getOrNull() ?: continue
+                            byHash.getOrPut(h) { mutableListOf() } += f
+                        }
+                        for (g in byHash.values.filter { it.size > 1 }) {
+                            groups += g
+                            _dups.value = DupState(true, groups.sortedByDescending { it[0].size * (it.size - 1) }, groups.sumOf { it[0].size * (it.size - 1) })
+                        }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                // Часть папок недоступна: показываем найденное.
+            } finally {
+                _dups.update { it.copy(running = false) }
+            }
+        }
+    }
+
+    private suspend fun sha1(fs: VFileSystem, f: VFile): String {
+        val md = java.security.MessageDigest.getInstance("SHA-1")
+        fs.open(f.path).use { input ->
+            val buf = ByteArray(64 * 1024)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                md.update(buf, 0, n)
+            }
+        }
+        return md.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    /** Удаляет один файл из группы дубликатов и убирает его из результата. */
+    fun deleteDuplicate(file: VFile) {
+        delete(listOf(file))
+        _dups.update { s ->
+            val groups = s.groups.map { g -> g.filter { it.path != file.path } }.filter { it.size > 1 }
+            DupState(s.running, groups, groups.sumOf { it[0].size * (it.size - 1) })
+        }
+    }
+
+    /** Открывает образ ISO как папку (только чтение). */
+    fun openIso(file: VFile) {
+        viewModelScope.launch {
+            _state.update { it.copy(loading = true) }
+            runCatching {
+                val fs = IsoFs(resolver.local(file.path))
+                fs.list("/")
+                fs
+            }.onSuccess { fs ->
+                _state.update { it.copy(loading = false) }
+                session.push(fs, "/", file.name, returnPath = _state.value.path)
+            }.onFailure { e ->
+                _state.update { it.copy(loading = false, dialogError = e.message ?: e.toString()) }
             }
         }
     }

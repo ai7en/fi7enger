@@ -207,4 +207,15 @@
     <string name="action_invert">Инвертировать выбор</string>
     <string name="action_pin">Закрепить</string>
     <string name="action_unpin">Открепить</string>
+    <string name="duplicates_title">Дубликаты</string>
+    <string name="duplicates_summary">Групп: %1$d · можно освободить %2$s</string>
+    <string name="duplicates_group">%1$d копий по %2$s</string>
+    <string name="action_browse_iso">Просмотр содержимого</string>
+    <string name="settings_backup">Резервная копия</string>
+    <string name="settings_backup_body">Настройки и список подключений в файл. Пароли подключений не сохраняются.</string>
+    <string name="backup_export">Сохранить</string>
+    <string name="backup_import">Загрузить</string>
+    <string name="backup_exported">Резервная копия сохранена</string>
+    <string name="backup_imported">Настройки загружены, перезапусти приложение для полного применения</string>
+    <string name="backup_failed">Не удалось выполнить операцию с копией</string>
 </resources>

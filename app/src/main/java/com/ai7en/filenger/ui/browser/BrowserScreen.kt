@@ -10,6 +10,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.material.icons.twotone.FolderOpen
 import com.ai7en.filenger.ui.components.GlassChip
 import androidx.compose.material.icons.twotone.SwapHoriz
 import androidx.compose.material.icons.twotone.SelectAll
@@ -249,7 +250,9 @@ fun BrowserScreen(
     var showSearch by remember { mutableStateOf(false) }
     var showAnalyze by remember { mutableStateOf(false) }
     if (showSearch) SearchDialog(vm) { showSearch = false }
-    if (showAnalyze) AnalyzeDialog(vm) { showAnalyze = false }
+    var showDuplicates by remember { mutableStateOf(false) }
+    if (showAnalyze) AnalyzeDialog(vm, onDuplicates = { showAnalyze = false; showDuplicates = true }) { showAnalyze = false }
+    if (showDuplicates) DuplicatesDialog(vm) { showDuplicates = false }
     val density = LocalDensity.current
     var topBarHeight by remember { mutableStateOf(0.dp) }
     val tabs by vm.tabs.collectAsStateWithLifecycle()
@@ -408,6 +411,8 @@ fun BrowserScreen(
             canExtract = kind == FileKind.Archive && state.isLocal && ArchiveManager.formatOf(f.name) != null,
             canConvert = kind == FileKind.Disc && state.isLocal,
             canArchive = state.isLocal && !state.readOnly,
+            canBrowse = state.isLocal && f.extension() == "iso",
+            onBrowse = { optionsTarget = null; vm.openIso(f) },
             canPin = f.isDir && state.isLocal,
             pinned = f.path in state.pinned,
             onPin = { optionsTarget = null; vm.togglePin(f.path) },
@@ -626,6 +631,8 @@ private fun FileOptionsDialog(
     canPin: Boolean,
     pinned: Boolean,
     onPin: () -> Unit,
+    canBrowse: Boolean,
+    onBrowse: () -> Unit,
     onOpen: () -> Unit,
     onOpenWith: () -> Unit,
     onExtract: () -> Unit,
@@ -648,6 +655,7 @@ private fun FileOptionsDialog(
             if (canExtract) OptionRow(Icons.TwoTone.Unarchive, stringResource(R.string.action_extract), onExtract)
             if (canConvert) OptionRow(Icons.TwoTone.Autorenew, stringResource(R.string.action_convert), onConvert)
             if (canArchive) OptionRow(Icons.TwoTone.FolderZip, stringResource(R.string.action_archive), onArchive)
+            if (canBrowse) OptionRow(Icons.TwoTone.FolderOpen, stringResource(R.string.action_browse_iso), onBrowse)
             if (canPin) OptionRow(Icons.TwoTone.PushPin, stringResource(if (pinned) R.string.action_unpin else R.string.action_pin), onPin)
             if (canModify) {
                 OptionRow(Icons.TwoTone.DriveFileRenameOutline, stringResource(R.string.action_rename), onRename)

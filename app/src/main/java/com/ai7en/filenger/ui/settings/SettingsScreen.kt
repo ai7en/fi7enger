@@ -24,6 +24,7 @@ import androidx.compose.foundation.background
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -340,6 +341,30 @@ fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
         }
 
         } else {
+        val backupMessage by vm.backupMessage.collectAsStateWithLifecycle()
+        val backupCtx = androidx.compose.ui.platform.LocalContext.current
+        LaunchedEffect(backupMessage) {
+            backupMessage?.let {
+                android.widget.Toast.makeText(backupCtx, backupCtx.getString(it), android.widget.Toast.LENGTH_LONG).show()
+                vm.clearBackupMessage()
+            }
+        }
+        val exportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+            androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json"),
+        ) { uri -> if (uri != null) vm.exportTo(uri) }
+        val importLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+            androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+        ) { uri -> if (uri != null) vm.importFrom(uri) }
+        GlassCard(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.settings_backup), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.settings_backup_body), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.size(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                GlassButton({ exportLauncher.launch("filenger-backup.json") }) { Text(stringResource(R.string.backup_export)) }
+                GlassTextButton({ importLauncher.launch(arrayOf("application/json", "*/*")) }) { Text(stringResource(R.string.backup_import)) }
+            }
+        }
+
         var showTrash by remember { mutableStateOf(false) }
         GlassCard(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {

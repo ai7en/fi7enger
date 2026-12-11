@@ -33,6 +33,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.twotone.Delete
+import com.ai7en.filenger.ui.components.GlassIconButton
 import com.ai7en.filenger.R
 import com.ai7en.filenger.core.fs.VFile
 import com.ai7en.filenger.core.fs.parentOf
@@ -98,6 +101,54 @@ fun SearchDialog(vm: BrowserViewModel, onDismiss: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                GlassTextButton(onDuplicates) { Text(stringResource(R.string.duplicates_title)) }
+                GlassTextButton(onDismiss) { Text(stringResource(R.string.action_close)) }
+            }
+        }
+    }
+}
+
+@Composable
+fun DuplicatesDialog(vm: BrowserViewModel, onDismiss: () -> Unit) {
+    val state by vm.dupState.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { vm.findDuplicates() }
+    DisposableEffect(Unit) { onDispose { vm.cancelDuplicates() } }
+
+    GlassDialog(onDismiss) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(stringResource(R.string.duplicates_title), style = MaterialTheme.typography.titleLarge)
+            Text(
+                stringResource(R.string.duplicates_summary, state.groups.size, formatSize(state.wasted)),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (state.running) LinearProgressIndicator(Modifier.fillMaxWidth().clip(CircleShape))
+            LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(state.groups, key = { it[0].path }) { group ->
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            stringResource(R.string.duplicates_group, group.size, formatSize(group[0].size)),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        group.forEach { f ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(f.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        f.path.substringBeforeLast('/'),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                GlassIconButton({ vm.deleteDuplicate(f) }, Icons.TwoTone.Delete, stringResource(R.string.action_delete), tint = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    }
+                }
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 GlassTextButton(onDismiss) { Text(stringResource(R.string.action_close)) }
             }
@@ -123,7 +174,7 @@ private fun ResultRow(f: VFile, onClick: () -> Unit) {
 
 /** Что занимает место в открытой папке: самые тяжёлые элементы сверху, папку можно открыть. */
 @Composable
-fun AnalyzeDialog(vm: BrowserViewModel, onDismiss: () -> Unit) {
+fun AnalyzeDialog(vm: BrowserViewModel, onDuplicates: () -> Unit, onDismiss: () -> Unit) {
     val state by vm.analyzeState.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.analyze() }
     DisposableEffect(Unit) { onDispose { vm.cancelAnalyze() } }

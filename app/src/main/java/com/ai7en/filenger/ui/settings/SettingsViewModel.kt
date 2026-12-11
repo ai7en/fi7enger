@@ -1,6 +1,9 @@
 package com.ai7en.filenger.ui.settings
 
 import androidx.lifecycle.ViewModel
+import com.ai7en.filenger.R
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import androidx.lifecycle.viewModelScope
 import com.ai7en.filenger.data.AppSettings
 import com.ai7en.filenger.data.PaletteId
@@ -22,7 +25,58 @@ import javax.inject.Inject
 class SettingsViewModel @Inject constructor(
     private val repo: SettingsRepository,
     private val trash: TrashManager,
+    private val connections: com.ai7en.filenger.data.ConnectionDao,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
 ) : ViewModel() {
+
+    private val _backupMessage = MutableStateFlow<Int?>(null)
+    val backupMessage: StateFlow<Int?> = _backupMessage.asStateFlow()
+    fun clearBackupMessage() { _backupMessage.value = null }
+
+    /** Резервная копия: настройки и подключения. Пароли подключений в файл не попадают. */
+    fun exportTo(uri: android.net.Uri) {
+        viewModelScope.launch {
+            val ok = runCatching {
+                withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val root = org.json.JSONObject().put("version", 1).put("prefs", repo.exportPrefs())
+                    val list = org.json.JSONArray()
+                    connections.observeAll().first().forEach { c ->
+                        list.put(
+                            org.json.JSONObject().put("name", c.name).put("type", c.type).put("host", c.host).put("port", c.port)
+                                .put("user", c.user).put("share", c.share).put("domain", c.domain),
+                        )
+                    }
+                    root.put("connections", list)
+                    context.contentResolver.openOutputStream(uri, "w")!!.use { it.write(root.toString(2).toByteArray()) }
+                }
+            }.isSuccess
+            _backupMessage.value = if (ok) R.string.backup_exported else R.string.backup_failed
+        }
+    }
+
+    fun importFrom(uri: android.net.Uri) {
+        viewModelScope.launch {
+            val ok = runCatching {
+                withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val text = context.contentResolver.openInputStream(uri)!!.use { it.readBytes().toString(Charsets.UTF_8) }
+                    val root = org.json.JSONObject(text)
+                    repo.importPrefs(root.getJSONObject("prefs"))
+                    val existing = connections.observeAll().first()
+                    val list = root.optJSONArray("connections")
+                    for (i in 0 until (list?.length() ?: 0)) {
+                        val o = list!!.getJSONObject(i)
+                        val c = com.ai7en.filenger.data.ConnectionEntity(
+                            name = o.getString("name"), type = o.getString("type"), host = o.getString("host"), port = o.getInt("port"),
+                            user = o.optString("user"), password = "", share = o.optString("share"), domain = o.optString("domain"),
+                        )
+                        if (existing.none { it.name == c.name && it.host == c.host && it.user == c.user && it.type == c.type }) connections.upsert(c)
+                    }
+                }
+            }.isSuccess
+            _backupMessage.value = if (ok) R.string.backup_imported else R.string.backup_failed
+        }
+    }
+
 
     val settings: StateFlow<AppSettings> =
         repo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())

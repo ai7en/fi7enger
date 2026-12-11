@@ -207,4 +207,15 @@
     <string name="action_invert">Invert selection</string>
     <string name="action_pin">Pin</string>
     <string name="action_unpin">Unpin</string>
+    <string name="duplicates_title">Duplicates</string>
+    <string name="duplicates_summary">Groups: %1$d · can free %2$s</string>
+    <string name="duplicates_group">%1$d copies of %2$s</string>
+    <string name="action_browse_iso">Browse contents</string>
+    <string name="settings_backup">Backup</string>
+    <string name="settings_backup_body">Settings and the connection list to a file. Connection passwords are not saved.</string>
+    <string name="backup_export">Save</string>
+    <string name="backup_import">Load</string>
+    <string name="backup_exported">Backup saved</string>
+    <string name="backup_imported">Settings loaded, restart the app to fully apply</string>
+    <string name="backup_failed">Backup operation failed</string>
 </resources>

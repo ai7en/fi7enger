@@ -7,6 +7,9 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import kotlinx.coroutines.flow.first
+import org.json.JSONArray
+import org.json.JSONObject
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -169,6 +172,42 @@ class SettingsRepository @Inject constructor(
         context.dataStore.edit {
             val current = it[Keys.pinned] ?: emptySet()
             it[Keys.pinned] = if (path in current) current - path else current + path
+        }
+    }
+
+    /** Все сохранённые настройки в виде JSON с типами значений (для резервной копии). */
+    suspend fun exportPrefs(): JSONObject {
+        val out = JSONObject()
+        context.dataStore.data.first().asMap().forEach { (key, value) ->
+            val e = JSONObject()
+            when (value) {
+                is Boolean -> e.put("t", "b").put("v", value)
+                is Int -> e.put("t", "i").put("v", value)
+                is Float -> e.put("t", "f").put("v", value.toDouble())
+                is String -> e.put("t", "s").put("v", value)
+                is Set<*> -> e.put("t", "ss").put("v", JSONArray(value.map { it.toString() }))
+                else -> return@forEach
+            }
+            out.put(key.name, e)
+        }
+        return out
+    }
+
+    suspend fun importPrefs(json: JSONObject) {
+        context.dataStore.edit { p ->
+            json.keys().forEach { name ->
+                val e = json.getJSONObject(name)
+                when (e.getString("t")) {
+                    "b" -> p[booleanPreferencesKey(name)] = e.getBoolean("v")
+                    "i" -> p[intPreferencesKey(name)] = e.getInt("v")
+                    "f" -> p[floatPreferencesKey(name)] = e.getDouble("v").toFloat()
+                    "s" -> p[stringPreferencesKey(name)] = e.getString("v")
+                    "ss" -> {
+                        val a = e.getJSONArray("v")
+                        p[stringSetPreferencesKey(name)] = (0 until a.length()).map { a.getString(it) }.toSet()
+                    }
+                }
+            }
         }
     }
 }
