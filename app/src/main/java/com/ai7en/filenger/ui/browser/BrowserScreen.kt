@@ -42,6 +42,12 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.material.icons.twotone.GridView
+import androidx.compose.material.icons.twotone.History
+import androidx.compose.material.icons.twotone.Palette
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -235,6 +241,7 @@ fun BrowserScreen(
     val needsPermission = state.isLocal && !state.nested && !hasAccess
 
     val openFile: (VFile) -> Unit = { f ->
+        if (state.isLocal && !f.isDir && !state.nested) vm.addRecent(f.path)
         when (f.kind()) {
             FileKind.Folder -> vm.open(f)
             FileKind.Text -> onOpenEditor(f.path)
@@ -248,6 +255,8 @@ fun BrowserScreen(
     }
 
     var showSearch by remember { mutableStateOf(false) }
+    var showRecent by remember { mutableStateOf(false) }
+    if (showRecent) RecentDialog(state.recent, onOpen = { showRecent = false; openFile(it) }, onClear = vm::clearRecent) { showRecent = false }
     var showAnalyze by remember { mutableStateOf(false) }
     if (showSearch) SearchDialog(vm) { showSearch = false }
     var showDuplicates by remember { mutableStateOf(false) }
@@ -277,6 +286,25 @@ fun BrowserScreen(
             state.items.isEmpty() && !state.loading -> GlassCard(Modifier.fillMaxWidth().padding(top = listTop).padding(horizontal = 16.dp)) {
                 Text(stringResource(R.string.files_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            state.gridView -> LazyVerticalGrid(
+                GridCells.Adaptive(116.dp),
+                Modifier.fillMaxSize().glassSource(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = listTop, bottom = 180.dp),
+            ) {
+                gridItems(state.items, key = { it.path }) { file ->
+                    GridTile(
+                        file = file,
+                        showThumbnail = state.isLocal,
+                        selected = file.path in state.selected,
+                        tag = state.tags[file.path],
+                        onClick = { if (state.selected.isNotEmpty()) vm.toggleSelect(file) else openFile(file) },
+                        onLongClick = { if (state.readOnly) optionsTarget = file else vm.toggleSelect(file) },
+                        onMore = { optionsTarget = file },
+                    )
+                }
+            }
             else -> LazyColumn(
                 Modifier.fillMaxSize().glassSource(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -288,6 +316,7 @@ fun BrowserScreen(
                         file = file,
                         showThumbnail = state.isLocal,
                         selected = file.path in state.selected,
+                        tag = state.tags[file.path],
                         onClick = {
                             if (state.selected.isNotEmpty()) vm.toggleSelect(file) else openFile(file)
                         },
@@ -308,18 +337,33 @@ fun BrowserScreen(
                 .padding(horizontal = 16.dp),
         ) {
             Spacer(Modifier.size(8.dp))
-            HeaderCard(state, vm::up, vm::refresh, vm::setSort, vm::toggleFoldersFirst, { showSearch = true }, { showAnalyze = true })
+            HeaderCard(state, vm::up, vm::refresh, vm::setSort, vm::toggleFoldersFirst, { showSearch = true }, { showAnalyze = true }, { showRecent = true }, vm::toggleGrid)
             Spacer(Modifier.size(8.dp))
             TabStrip(tabs, vm::selectTab, vm::closeTab, vm::newTab)
-            if (state.pinned.isNotEmpty() && state.isLocal) {
+            val usedTags = state.tags.values.toSet().sorted()
+            if ((state.pinned.isNotEmpty() || usedTags.isNotEmpty()) && state.isLocal) {
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.TwoTone.PushPin, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
-                    state.pinned.forEach { p ->
-                        GlassChip(state.path == p, { vm.goTo(p) }, p.substringAfterLast('/').ifEmpty { p })
+                    if (state.pinned.isNotEmpty()) {
+                        Icon(Icons.TwoTone.PushPin, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                        state.pinned.forEach { p ->
+                            GlassChip(state.path == p, { vm.goTo(p) }, p.substringAfterLast('/').ifEmpty { p })
+                        }
+                    }
+                    usedTags.forEach { c ->
+                        val on = state.tagFilter == c
+                        Box(
+                            Modifier.size(48.dp).clip(CircleShape).clickable { vm.setTagFilter(c) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                Modifier.size(if (on) 26.dp else 20.dp).clip(CircleShape).background(TagColors[c.coerceIn(0, 5)])
+                                    .border(if (on) 3.dp else 1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = if (on) 0.9f else 0.25f), CircleShape),
+                            )
+                        }
                     }
                 }
             }
@@ -413,6 +457,9 @@ fun BrowserScreen(
             canArchive = state.isLocal && !state.readOnly,
             canBrowse = state.isLocal && f.extension() == "iso",
             onBrowse = { optionsTarget = null; vm.openIso(f) },
+            tag = state.tags[f.path],
+            onTag = { c -> vm.setTag(f.path, c) },
+            canTag = state.isLocal && !state.nested,
             canPin = f.isDir && state.isLocal,
             pinned = f.path in state.pinned,
             onPin = { optionsTarget = null; vm.togglePin(f.path) },
@@ -460,6 +507,8 @@ private fun HeaderCard(
     onFoldersFirst: () -> Unit,
     onSearch: () -> Unit,
     onAnalyze: () -> Unit,
+    onRecent: () -> Unit,
+    onGrid: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     GlassCard(Modifier.fillMaxWidth(), strong = true, contentPadding = 8.dp) {
@@ -509,6 +558,16 @@ private fun HeaderCard(
                     )
                     HorizontalDivider()
                     DropdownMenuItem(
+                        text = { Text(stringResource(if (state.gridView) R.string.menu_list else R.string.menu_grid)) },
+                        leadingIcon = { Icon(Icons.TwoTone.GridView, null) },
+                        onClick = { menu = false; onGrid() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.menu_recent)) },
+                        leadingIcon = { Icon(Icons.TwoTone.History, null) },
+                        onClick = { menu = false; onRecent() },
+                    )
+                    DropdownMenuItem(
                         text = { Text(stringResource(R.string.menu_analyze)) },
                         leadingIcon = { Icon(Icons.TwoTone.DonutLarge, null) },
                         onClick = { menu = false; onAnalyze() },
@@ -521,6 +580,64 @@ private fun HeaderCard(
     }
 }
 
+@Composable
+private fun GridTile(
+    file: VFile,
+    showThumbnail: Boolean,
+    selected: Boolean,
+    tag: Int?,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onMore: () -> Unit,
+) {
+    val kind = file.kind()
+    GlassCard(
+        Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        highlight = selected,
+        blur = false,
+        onClick = onClick,
+        onLongClick = onLongClick,
+        contentPadding = 8.dp,
+    ) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.fillMaxWidth().height(84.dp), contentAlignment = Alignment.Center) {
+                if (showThumbnail && (kind == FileKind.Image || kind == FileKind.Video)) {
+                    AsyncImage(
+                        model = File(file.path),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)),
+                    )
+                } else {
+                    GlassIconTile(iconFor(file), kindTint(file), size = 56.dp)
+                }
+                if (tag != null) TagDot(tag, Modifier.align(Alignment.TopStart).padding(4.dp), size = 14)
+                if (selected) {
+                    Box(
+                        Modifier.align(Alignment.TopEnd).size(24.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Icons.TwoTone.Check, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onPrimary) }
+                }
+            }
+            Spacer(Modifier.size(6.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    file.name,
+                    Modifier.weight(1f).padding(start = 4.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Box(
+                    Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onMore),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.TwoTone.MoreVert, stringResource(R.string.action_options), Modifier.size(20.dp)) }
+            }
+        }
+    }
+}
+
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun FileRow(
@@ -528,6 +645,7 @@ private fun FileRow(
     file: VFile,
     showThumbnail: Boolean,
     selected: Boolean,
+    tag: Int?,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onMore: () -> Unit,
@@ -575,6 +693,10 @@ private fun FileRow(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            if (tag != null) {
+                TagDot(tag)
+                Spacer(Modifier.size(6.dp))
             }
             val ext = file.extension().uppercase()
             if (!file.isDir && ext.isNotEmpty() && ext.length <= 5) {
@@ -628,6 +750,9 @@ private fun FileOptionsDialog(
     canExtract: Boolean,
     canConvert: Boolean,
     canArchive: Boolean,
+    tag: Int?,
+    onTag: (Int?) -> Unit,
+    canTag: Boolean,
     canPin: Boolean,
     pinned: Boolean,
     onPin: () -> Unit,
@@ -656,6 +781,10 @@ private fun FileOptionsDialog(
             if (canConvert) OptionRow(Icons.TwoTone.Autorenew, stringResource(R.string.action_convert), onConvert)
             if (canArchive) OptionRow(Icons.TwoTone.FolderZip, stringResource(R.string.action_archive), onArchive)
             if (canBrowse) OptionRow(Icons.TwoTone.FolderOpen, stringResource(R.string.action_browse_iso), onBrowse)
+            if (canTag) {
+                Text(stringResource(R.string.tag_title), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 20.dp, top = 8.dp))
+                TagPicker(tag, onTag)
+            }
             if (canPin) OptionRow(Icons.TwoTone.PushPin, stringResource(if (pinned) R.string.action_unpin else R.string.action_pin), onPin)
             if (canModify) {
                 OptionRow(Icons.TwoTone.DriveFileRenameOutline, stringResource(R.string.action_rename), onRename)

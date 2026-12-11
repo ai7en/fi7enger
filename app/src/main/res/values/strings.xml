@@ -218,4 +218,18 @@
     <string name="backup_exported">Резервная копия сохранена</string>
     <string name="backup_imported">Настройки загружены, перезапусти приложение для полного применения</string>
     <string name="backup_failed">Не удалось выполнить операцию с копией</string>
+    <string name="tag_title">Цветная метка</string>
+    <string name="tag_none">Без метки</string>
+    <string name="tag_0">Красная</string>
+    <string name="tag_1">Оранжевая</string>
+    <string name="tag_2">Жёлтая</string>
+    <string name="tag_3">Зелёная</string>
+    <string name="tag_4">Синяя</string>
+    <string name="tag_5">Фиолетовая</string>
+    <string name="menu_recent">Недавние</string>
+    <string name="menu_grid">Сетка</string>
+    <string name="menu_list">Список</string>
+    <string name="recent_title">Недавние файлы</string>
+    <string name="recent_empty">Пока ничего не открывали</string>
+    <string name="recent_clear">Очистить</string>
 </resources>

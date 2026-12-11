@@ -53,6 +53,10 @@ data class AppSettings(
     val darkFromHour: Int = 20,
     val darkToHour: Int = 7,
     val pinned: Set<String> = emptySet(),
+    /** Цветные метки: путь → индекс цвета (0..5). */
+    val tags: Map<String, Int> = emptyMap(),
+    val recent: List<String> = emptyList(),
+    val gridView: Boolean = false,
 )
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
@@ -82,6 +86,9 @@ class SettingsRepository @Inject constructor(
         val darkFrom = intPreferencesKey("dark_from")
         val darkTo = intPreferencesKey("dark_to")
         val pinned = stringSetPreferencesKey("pinned")
+        val tags = stringSetPreferencesKey("tags")
+        val recent = stringPreferencesKey("recent")
+        val gridView = booleanPreferencesKey("grid_view")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
@@ -103,6 +110,13 @@ class SettingsRepository @Inject constructor(
             darkFromHour = p[Keys.darkFrom] ?: 20,
             darkToHour = p[Keys.darkTo] ?: 7,
             pinned = p[Keys.pinned] ?: emptySet(),
+            tags = (p[Keys.tags] ?: emptySet()).mapNotNull { e ->
+                val i = e.indexOf('|')
+                val c = if (i > 0) e.substring(0, i).toIntOrNull() else null
+                if (c == null) null else e.substring(i + 1) to c
+            }.toMap(),
+            recent = (p[Keys.recent] ?: "").split('\n').filter { it.isNotEmpty() },
+            gridView = p[Keys.gridView] ?: false,
         )
     }
 
@@ -173,6 +187,29 @@ class SettingsRepository @Inject constructor(
             val current = it[Keys.pinned] ?: emptySet()
             it[Keys.pinned] = if (path in current) current - path else current + path
         }
+    }
+
+    /** Назначить цвет метки (null — снять). */
+    suspend fun setTag(path: String, color: Int?) {
+        context.dataStore.edit {
+            val current = (it[Keys.tags] ?: emptySet()).filterNot { e -> e.substringAfter('|') == path }.toSet()
+            it[Keys.tags] = if (color == null) current else current + "$color|$path"
+        }
+    }
+
+    suspend fun addRecent(path: String) {
+        context.dataStore.edit {
+            val list = (it[Keys.recent] ?: "").split('\n').filter { p -> p.isNotEmpty() && p != path }
+            it[Keys.recent] = (listOf(path) + list).take(30).joinToString("\n")
+        }
+    }
+
+    suspend fun clearRecent() {
+        context.dataStore.edit { it.remove(Keys.recent) }
+    }
+
+    suspend fun setGridView(value: Boolean) {
+        context.dataStore.edit { it[Keys.gridView] = value }
     }
 
     /** Все сохранённые настройки в виде JSON с типами значений (для резервной копии). */

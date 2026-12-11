@@ -218,4 +218,18 @@
     <string name="backup_exported">Backup saved</string>
     <string name="backup_imported">Settings loaded, restart the app to fully apply</string>
     <string name="backup_failed">Backup operation failed</string>
+    <string name="tag_title">Color tag</string>
+    <string name="tag_none">No tag</string>
+    <string name="tag_0">Red</string>
+    <string name="tag_1">Orange</string>
+    <string name="tag_2">Yellow</string>
+    <string name="tag_3">Green</string>
+    <string name="tag_4">Blue</string>
+    <string name="tag_5">Purple</string>
+    <string name="menu_recent">Recent</string>
+    <string name="menu_grid">Grid</string>
+    <string name="menu_list">List</string>
+    <string name="recent_title">Recent files</string>
+    <string name="recent_empty">Nothing opened yet</string>
+    <string name="recent_clear">Clear</string>
 </resources>

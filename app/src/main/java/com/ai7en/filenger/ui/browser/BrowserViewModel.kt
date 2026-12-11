@@ -63,6 +63,10 @@ data class BrowserState(
     val clipCount: Int = 0,
     val clipMove: Boolean = false,
     val pinned: List<String> = emptyList(),
+    val tags: Map<String, Int> = emptyMap(),
+    val tagFilter: Int? = null,
+    val gridView: Boolean = false,
+    val recent: List<String> = emptyList(),
     @StringRes val message: Int? = null,
 )
 
@@ -99,6 +103,7 @@ class BrowserViewModel @Inject constructor(
     private var loadSeq = 0
     private var raw: List<VFile> = emptyList()
     private var settings = AppSettings()
+    private var tagFilter: Int? = null
 
     init {
         viewModelScope.launch {
@@ -128,6 +133,9 @@ class BrowserViewModel @Inject constructor(
                         sortAscending = s.sortAscending,
                         foldersFirst = s.foldersFirst,
                         pinned = s.pinned.sorted(),
+                        tags = s.tags,
+                        gridView = s.gridView,
+                        recent = s.recent,
                     )
                 }
             }
@@ -143,7 +151,30 @@ class BrowserViewModel @Inject constructor(
         }
         val ordered = if (settings.sortAscending) base else base.reversed()
         val full = if (settings.foldersFirst) compareByDescending<VFile> { it.isDir }.then(ordered) else ordered
-        return list.sortedWith(full)
+        val filter = tagFilter
+        val shown = if (filter == null) list else list.filter { settings.tags[it.path] == filter }
+        return shown.sortedWith(full)
+    }
+
+    fun setTagFilter(color: Int?) {
+        tagFilter = if (tagFilter == color) null else color
+        _state.update { it.copy(tagFilter = tagFilter, items = sorted(raw)) }
+    }
+
+    fun setTag(path: String, color: Int?) {
+        viewModelScope.launch { settingsRepo.setTag(path, color) }
+    }
+
+    fun toggleGrid() {
+        viewModelScope.launch { settingsRepo.setGridView(!settings.gridView) }
+    }
+
+    fun addRecent(path: String) {
+        viewModelScope.launch { settingsRepo.addRecent(path) }
+    }
+
+    fun clearRecent() {
+        viewModelScope.launch { settingsRepo.clearRecent() }
     }
 
     fun setSort(field: SortField) {
