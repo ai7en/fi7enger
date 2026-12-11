@@ -32,6 +32,9 @@ class SettingsViewModel @Inject constructor(
     fun setPalette(palette: PaletteId) { viewModelScope.launch { repo.setPalette(palette) } }
 
     fun setUseTrash(value: Boolean) { viewModelScope.launch { repo.setUseTrash(value) } }
+    fun setSimpleGlass(value: Boolean) { viewModelScope.launch { repo.setSimpleGlass(value) } }
+    fun setGlassTint(value: Float) { viewModelScope.launch { repo.setGlassTint(value) } }
+    fun setDarkHours(from: Int, to: Int) { viewModelScope.launch { repo.setDarkHours(from, to) } }
     fun setAccent(value: com.ai7en.filenger.data.AccentId) { viewModelScope.launch { repo.setAccent(value) } }
     fun setIconSet(value: com.ai7en.filenger.data.IconSet) { viewModelScope.launch { repo.setIconSet(value) } }
     fun setButtonStyle(value: com.ai7en.filenger.data.ButtonStyle) { viewModelScope.launch { repo.setButtonStyle(value) } }

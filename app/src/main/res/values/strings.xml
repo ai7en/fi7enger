@@ -192,4 +192,15 @@
     <string name="accent_yellow">Жёлтый</string>
     <string name="accent_graphite">Графит</string>
     <string name="icons_solid">Плоские</string>
+    <string name="theme_schedule">По времени</string>
+    <string name="theme_schedule_hint">Тёмная тема включается по расписанию.</string>
+    <string name="theme_dark_from">Тёмная с</string>
+    <string name="theme_dark_to">Светлая с</string>
+    <string name="settings_simple_glass">Упрощённое стекло</string>
+    <string name="settings_simple_glass_body">Отключает блюр и преломление: плавнее на слабых устройствах и экономнее</string>
+    <string name="settings_glass_tint">Прозрачность стекла</string>
+    <string name="settings_glass_tint_body">Плотность затемнения панелей в Liquid Glass: правее — читаемее, левее — прозрачнее.</string>
+    <string name="settings_preview">Предпросмотр</string>
+    <string name="action_less">Меньше</string>
+    <string name="action_more">Больше</string>
 </resources>

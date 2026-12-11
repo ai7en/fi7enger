@@ -48,6 +48,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ai7en.filenger.ui.theme.LocalGlass
+import com.ai7en.filenger.ui.theme.LocalGlassTint
+import com.ai7en.filenger.ui.theme.LocalSimpleGlass
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.HazeState
@@ -156,7 +158,9 @@ fun GlassCard(
         strong -> glass.fillStrong
         else -> glass.fill
     }
-    val useBlur = blur && hazeState != null && blurSupported && !clay
+    val simple = LocalSimpleGlass.current
+    val tintAlpha = LocalGlassTint.current
+    val useBlur = blur && hazeState != null && blurSupported && !clay && !simple
 
     // Платформенная тень просвечивает сквозь полупрозрачную заливку и рисует внутри карточки
     // прямоугольную полосу. Под блюром лежит непрозрачная подложка, и тень не видна,
@@ -177,7 +181,7 @@ fun GlassCard(
             // Прозрачное стекло без размытия: фон видно сквозь панель, на краях он преломляется.
             // Лёгкая тонировка нужна только для читаемости текста поверх списка.
             style = GlassStyle.clear.then {
-                tint(background.copy(alpha = 0.34f))
+                tint(background.copy(alpha = tintAlpha))
                 shape(shape as? RoundedCornerShape ?: RoundedCornerShape(28.dp))
                 specularIntensity(0.6f)
                 chromaticAberrationStrength(0f)
@@ -245,7 +249,7 @@ fun StatusBarGlass(panelHeight: Dp, modifier: Modifier = Modifier) {
     val background = MaterialTheme.colorScheme.background
     val glass = LocalGlass.current
     val hazeState = LocalHazeState.current
-    val canBlur = hazeState != null && blurSupported
+    val canBlur = hazeState != null && blurSupported && !LocalSimpleGlass.current
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     when (LocalStatusStyle.current) {
         StatusStyle.Fade -> {

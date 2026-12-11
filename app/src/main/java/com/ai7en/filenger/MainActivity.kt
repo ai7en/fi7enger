@@ -12,7 +12,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import com.ai7en.filenger.ui.components.LocalStatusStyle
-import com.ai7en.filenger.data.ThemeMode
+import com.ai7en.filenger.ui.theme.resolveDark
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -29,11 +29,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             val settings by settingsViewModel.settings.collectAsStateWithLifecycle()
-            val dark = when (settings.themeMode) {
-                ThemeMode.Light -> false
-                ThemeMode.Dark -> true
-                else -> isSystemInDarkTheme()
-            }
+            val dark = resolveDark(settings)
             // Значки статус-бара и навигации подстраиваются под тему приложения, а не системы.
             DisposableEffect(dark) {
                 enableEdgeToEdge(

@@ -20,6 +20,12 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import kotlinx.coroutines.delay
 import com.ai7en.filenger.data.AccentId
 import com.ai7en.filenger.data.AppSettings
 import com.ai7en.filenger.data.ButtonStyle
@@ -64,6 +70,35 @@ private fun tokens(dark: Boolean, blobs: List<Color>, design: DesignStyle = Desi
             blobs,
             design,
         )
+    }
+}
+
+val LocalSimpleGlass = staticCompositionLocalOf { false }
+val LocalGlassTint = staticCompositionLocalOf { 0.34f }
+
+/** Тёмная ли тема сейчас; для режима «по времени» пересчитывается раз в минуту. */
+@Composable
+fun resolveDark(settings: AppSettings): Boolean {
+    val system = isSystemInDarkTheme()
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    if (settings.themeMode == ThemeMode.Schedule) {
+        LaunchedEffect(Unit) {
+            while (true) {
+                delay(60_000)
+                now = System.currentTimeMillis()
+            }
+        }
+    }
+    return when (settings.themeMode) {
+        ThemeMode.System -> system
+        ThemeMode.Light -> false
+        ThemeMode.Dark -> true
+        ThemeMode.Schedule -> {
+            val hour = java.util.Calendar.getInstance().apply { timeInMillis = now }.get(java.util.Calendar.HOUR_OF_DAY)
+            val from = settings.darkFromHour
+            val to = settings.darkToHour
+            if (from == to) false else if (from > to) hour >= from || hour < to else hour in from until to
+        }
     }
 }
 
@@ -123,11 +158,7 @@ private fun schemeFor(dark: Boolean, spec: PaletteSpec): ColorScheme = if (dark)
 
 @Composable
 fun FilengerTheme(settings: AppSettings, content: @Composable () -> Unit) {
-    val dark = when (settings.themeMode) {
-        ThemeMode.System -> isSystemInDarkTheme()
-        ThemeMode.Light -> false
-        ThemeMode.Dark -> true
-    }
+    val dark = resolveDark(settings)
     val context = LocalContext.current
     val useDynamic = settings.palette == PaletteId.Dynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
@@ -155,6 +186,8 @@ fun FilengerTheme(settings: AppSettings, content: @Composable () -> Unit) {
     } else tinted
     CompositionLocalProvider(
         LocalFlatAccent provides (accent != null),
+        LocalSimpleGlass provides settings.simpleGlass,
+        LocalGlassTint provides settings.glassTint,
         LocalIconSet provides settings.iconSet,
         LocalButtonStyle provides settings.buttonStyle,
         LocalGlass provides tokens(dark, blobs, settings.designStyle, finalScheme.primary)) {

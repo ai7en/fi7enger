@@ -44,6 +44,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ai7en.filenger.R
 import com.ai7en.filenger.data.PaletteId
 import com.ai7en.filenger.data.ThemeMode
+import androidx.compose.material.icons.twotone.MoreVert
+import androidx.compose.material.icons.twotone.Add
+import androidx.compose.material.icons.twotone.Remove
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Slider
 import androidx.compose.foundation.layout.widthIn
 import com.ai7en.filenger.ui.theme.accentColor
 import androidx.compose.ui.graphics.luminance
@@ -77,6 +82,43 @@ private fun paletteLabel(id: PaletteId): Int = when (id) {
     PaletteId.Rose -> R.string.palette_rose
     PaletteId.Mono -> R.string.palette_mono
     PaletteId.Dynamic -> R.string.palette_dynamic
+}
+
+@Composable
+private fun HourStepper(label: String, hour: Int, onChange: (Int) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f))
+        GlassIconButton({ onChange((hour + 23) % 24) }, Icons.TwoTone.Remove, stringResource(R.string.action_less))
+        Text("%02d:00".format(hour), Modifier.widthIn(min = 64.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        GlassIconButton({ onChange((hour + 1) % 24) }, Icons.TwoTone.Add, stringResource(R.string.action_more))
+    }
+}
+
+/** Мини-экран «Файлы»: показывает выбранные оформление, акцент, значки и кнопки без выхода из настроек. */
+@Composable
+private fun ThemePreview() {
+    GlassCard(Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.settings_preview), style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.size(8.dp))
+        listOf(
+            Triple(Icons.TwoTone.Folder, Color(0xFFFFB454), "Download"),
+            Triple(Icons.TwoTone.Image, Color(0xFFFF7FB0), "cover.png"),
+            Triple(Icons.TwoTone.Movie, Color(0xFFA48BFF), "trailer.mp4"),
+        ).forEach { (icon, tint, name) ->
+            GlassCard(Modifier.fillMaxWidth().padding(vertical = 3.dp), contentPadding = 8.dp, blur = false) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    GlassIconTile(icon, tint)
+                    Text(name, Modifier.weight(1f))
+                    GlassIconButton({}, Icons.TwoTone.MoreVert, null)
+                }
+            }
+        }
+        Spacer(Modifier.size(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            GlassButton({}) { Text(stringResource(R.string.action_ok)) }
+            GlassTextButton({}) { Text(stringResource(R.string.action_cancel)) }
+        }
+    }
 }
 
 @Composable
@@ -142,15 +184,23 @@ fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
             { tab = it },
         )
         if (tab == 0) {
+        ThemePreview()
+
         GlassCard(Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.settings_theme), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.size(8.dp))
-            val modes = listOf(ThemeMode.System, ThemeMode.Light, ThemeMode.Dark)
+            val modes = listOf(ThemeMode.System, ThemeMode.Light, ThemeMode.Dark, ThemeMode.Schedule)
             GlassSegmented(
-                listOf(stringResource(R.string.theme_system), stringResource(R.string.theme_light), stringResource(R.string.theme_dark)),
+                listOf(stringResource(R.string.theme_system), stringResource(R.string.theme_light), stringResource(R.string.theme_dark), stringResource(R.string.theme_schedule)),
                 modes.indexOf(settings.themeMode),
                 { vm.setTheme(modes[it]) },
             )
+            if (settings.themeMode == ThemeMode.Schedule) {
+                Spacer(Modifier.size(8.dp))
+                Text(stringResource(R.string.theme_schedule_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                HourStepper(stringResource(R.string.theme_dark_from), settings.darkFromHour) { vm.setDarkHours(it, settings.darkToHour) }
+                HourStepper(stringResource(R.string.theme_dark_to), settings.darkToHour) { vm.setDarkHours(settings.darkFromHour, it) }
+            }
         }
 
         GlassCard(Modifier.fillMaxWidth()) {
@@ -253,6 +303,30 @@ fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
                 GlassTextButton({}) { Text(stringResource(R.string.action_cancel)) }
                 GlassIconButton({}, Icons.TwoTone.Search, null)
             }
+        }
+
+        GlassCard(Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.settings_simple_glass), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.settings_simple_glass_body), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                GlassSwitch(settings.simpleGlass, { vm.setSimpleGlass(it) })
+            }
+            Spacer(Modifier.size(12.dp))
+            Text(stringResource(R.string.settings_glass_tint), style = MaterialTheme.typography.titleSmall)
+            var tint by remember(settings.glassTint) { mutableStateOf(settings.glassTint) }
+            Slider(
+                value = tint,
+                onValueChange = { tint = it },
+                onValueChangeFinished = { vm.setGlassTint(tint) },
+                valueRange = 0f..0.8f,
+                colors = SliderDefaults.colors(
+                    thumbColor = MaterialTheme.colorScheme.primary,
+                    activeTrackColor = MaterialTheme.colorScheme.primary,
+                ),
+            )
+            Text(stringResource(R.string.settings_glass_tint_body), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
         GlassCard(Modifier.fillMaxWidth()) {

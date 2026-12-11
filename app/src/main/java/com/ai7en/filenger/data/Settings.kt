@@ -5,6 +5,8 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -13,7 +15,7 @@ import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
-enum class ThemeMode { System, Light, Dark }
+enum class ThemeMode { System, Light, Dark, Schedule }
 
 enum class PaletteId { Aurora, Sunset, Mint, Rose, Mono, Dynamic }
 
@@ -42,6 +44,10 @@ data class AppSettings(
     val accent: AccentId = AccentId.Palette,
     val iconSet: IconSet = IconSet.Duotone,
     val buttonStyle: ButtonStyle = ButtonStyle.Capsule,
+    val simpleGlass: Boolean = false,
+    val glassTint: Float = 0.34f,
+    val darkFromHour: Int = 20,
+    val darkToHour: Int = 7,
 )
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
@@ -66,6 +72,10 @@ class SettingsRepository @Inject constructor(
         val accent = stringPreferencesKey("accent")
         val iconSet = stringPreferencesKey("icon_set")
         val buttonStyle = stringPreferencesKey("button_style")
+        val simpleGlass = booleanPreferencesKey("simple_glass")
+        val glassTint = floatPreferencesKey("glass_tint")
+        val darkFrom = intPreferencesKey("dark_from")
+        val darkTo = intPreferencesKey("dark_to")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
@@ -82,6 +92,10 @@ class SettingsRepository @Inject constructor(
             accent = parse(p[Keys.accent], AccentId.Palette),
             iconSet = parse(p[Keys.iconSet], IconSet.Duotone),
             buttonStyle = parse(p[Keys.buttonStyle], ButtonStyle.Capsule),
+            simpleGlass = p[Keys.simpleGlass] ?: false,
+            glassTint = p[Keys.glassTint] ?: 0.34f,
+            darkFromHour = p[Keys.darkFrom] ?: 20,
+            darkToHour = p[Keys.darkTo] ?: 7,
         )
     }
 
@@ -130,5 +144,20 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setButtonStyle(value: ButtonStyle) {
         context.dataStore.edit { it[Keys.buttonStyle] = value.name }
+    }
+
+    suspend fun setSimpleGlass(value: Boolean) {
+        context.dataStore.edit { it[Keys.simpleGlass] = value }
+    }
+
+    suspend fun setGlassTint(value: Float) {
+        context.dataStore.edit { it[Keys.glassTint] = value }
+    }
+
+    suspend fun setDarkHours(from: Int, to: Int) {
+        context.dataStore.edit {
+            it[Keys.darkFrom] = from.mod(24)
+            it[Keys.darkTo] = to.mod(24)
+        }
     }
 }

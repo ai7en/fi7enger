@@ -192,4 +192,15 @@
     <string name="accent_yellow">Yellow</string>
     <string name="accent_graphite">Graphite</string>
     <string name="icons_solid">Flat</string>
+    <string name="theme_schedule">Schedule</string>
+    <string name="theme_schedule_hint">Dark theme turns on by schedule.</string>
+    <string name="theme_dark_from">Dark from</string>
+    <string name="theme_dark_to">Light from</string>
+    <string name="settings_simple_glass">Simplified glass</string>
+    <string name="settings_simple_glass_body">Turns off blur and refraction: smoother on weak devices and saves battery</string>
+    <string name="settings_glass_tint">Glass transparency</string>
+    <string name="settings_glass_tint_body">Panel dimming in Liquid Glass: right is more readable, left is more transparent.</string>
+    <string name="settings_preview">Preview</string>
+    <string name="action_less">Less</string>
+    <string name="action_more">More</string>
 </resources>
