@@ -34,7 +34,6 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
@@ -57,9 +56,29 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
+import com.ai7en.filenger.data.ButtonStyle
+import com.ai7en.filenger.ui.theme.LocalButtonStyle
+import com.ai7en.filenger.ui.theme.LocalFlatAccent
 import com.ai7en.filenger.ui.theme.LocalGlass
 
-/** Кнопка-«таблетка» с градиентом акцентных цветов темы и светлой обводкой. */
+/** Форма кнопок по выбранному набору: капсула, плитка, контур или плоская. Острых углов нет ни в одном. */
+internal fun buttonShape(style: ButtonStyle): Shape = when (style) {
+    ButtonStyle.Capsule, ButtonStyle.Outline -> CircleShape
+    ButtonStyle.Tile -> RoundedCornerShape(16.dp)
+    ButtonStyle.Flat -> RoundedCornerShape(12.dp)
+}
+
+/** Заливка акцентом: градиент в цветах гаммы или однотонная, если выбран отдельный акцент. */
+@Composable
+fun accentBrush(): Brush {
+    val primary = MaterialTheme.colorScheme.primary
+    return if (LocalFlatAccent.current) SolidColor(primary)
+    else Brush.linearGradient(listOf(lerp(primary, Color.White, 0.22f), primary))
+}
+
+/** Основная кнопка: вид зависит от выбранного набора кнопок. */
 @Composable
 fun GlassButton(
     onClick: () -> Unit,
@@ -69,20 +88,30 @@ fun GlassButton(
 ) {
     val scheme = MaterialTheme.colorScheme
     val glass = LocalGlass.current
-    val shape = CircleShape
+    val style = LocalButtonStyle.current
+    val accent = accentBrush()
+    val shape = buttonShape(style)
+    val raised = style == ButtonStyle.Capsule || style == ButtonStyle.Tile
     Box(
         modifier
             .sizeIn(minHeight = 48.dp)
             .alpha(if (enabled) 1f else 0.4f)
-            .shadow(8.dp, shape, ambientColor = glass.shadow, spotColor = scheme.primary.copy(alpha = 0.45f))
+            .then(if (raised) Modifier.shadow(8.dp, shape, ambientColor = glass.shadow, spotColor = scheme.primary.copy(alpha = 0.45f)) else Modifier)
             .clip(shape)
-            .background(Brush.linearGradient(listOf(lerp(scheme.primary, Color.White, 0.22f), scheme.primary)))
-            .border(BorderStroke(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.1f)))), shape)
+            .then(
+                when (style) {
+                    ButtonStyle.Outline -> Modifier.border(BorderStroke(1.5.dp, scheme.primary), shape)
+                    ButtonStyle.Flat -> Modifier.background(scheme.primary)
+                    else -> Modifier
+                        .background(accent)
+                        .border(BorderStroke(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.1f)))), shape)
+                },
+            )
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 22.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        CompositionLocalProvider(LocalContentColor provides scheme.onPrimary) {
+        CompositionLocalProvider(LocalContentColor provides if (style == ButtonStyle.Outline) scheme.primary else scheme.onPrimary) {
             ProvideTextStyle(MaterialTheme.typography.labelLarge) { content() }
         }
     }
@@ -99,6 +128,12 @@ fun GlassIconButton(
     tint: Color = Color.Unspecified,
 ) {
     val glass = LocalGlass.current
+    val inner = when (LocalButtonStyle.current) {
+        ButtonStyle.Capsule, ButtonStyle.Outline -> CircleShape
+        ButtonStyle.Tile -> RoundedCornerShape(14.dp)
+        ButtonStyle.Flat -> RoundedCornerShape(10.dp)
+    }
+    val outlined = LocalButtonStyle.current == ButtonStyle.Outline
     Box(
         modifier
             .size(48.dp)
@@ -110,9 +145,13 @@ fun GlassIconButton(
         Box(
             Modifier
                 .size(38.dp)
-                .clip(CircleShape)
-                .background(Brush.linearGradient(listOf(glass.fillStrong, glass.fill)))
-                .border(BorderStroke(1.dp, Brush.linearGradient(listOf(glass.strokeBright, glass.stroke))), CircleShape),
+                .clip(inner)
+                .then(if (outlined) Modifier else Modifier.background(Brush.linearGradient(listOf(glass.fillStrong, glass.fill))))
+                .border(
+                    if (outlined) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.8f))
+                    else BorderStroke(1.dp, Brush.linearGradient(listOf(glass.strokeBright, glass.stroke))),
+                    inner,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             if (tint == Color.Unspecified) {
@@ -144,6 +183,7 @@ fun GlassIconTile(icon: ImageVector, tint: Color, modifier: Modifier = Modifier,
 @Composable
 fun GlassSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
+    val accent = accentBrush()
     val glass = LocalGlass.current
     val haptic = LocalHapticFeedback.current
     val thumbOffset by animateDpAsState(if (checked) 22.dp else 0.dp, spring(Spring.DampingRatioMediumBouncy), label = "thumb")
@@ -167,7 +207,7 @@ fun GlassSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: 
                 .height(30.dp)
                 .clip(CircleShape)
                 .background(
-                    if (checked) Brush.horizontalGradient(listOf(lerp(scheme.primary, Color.White, 0.22f), scheme.primary))
+                    if (checked) accent
                     else Brush.horizontalGradient(listOf(glass.fillStrong, glass.fill)),
                 )
                 .border(BorderStroke(1.dp, Brush.linearGradient(listOf(glass.strokeBright, glass.stroke))), CircleShape),
@@ -243,13 +283,14 @@ fun GlassTextField(
 fun GlassTextButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val glass = LocalGlass.current
+    val shape = buttonShape(LocalButtonStyle.current)
     Box(
         modifier
             .sizeIn(minHeight = 48.dp)
             .alpha(if (enabled) 1f else 0.4f)
-            .clip(CircleShape)
+            .clip(shape)
             .background(glass.fill)
-            .border(BorderStroke(1.dp, Brush.linearGradient(listOf(glass.strokeBright, glass.stroke))), CircleShape)
+            .border(BorderStroke(1.dp, Brush.linearGradient(listOf(glass.strokeBright, glass.stroke))), shape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
@@ -264,16 +305,18 @@ fun GlassTextButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled:
 @Composable
 fun GlassChip(selected: Boolean, onClick: () -> Unit, label: String, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
+    val accent = accentBrush()
     val glass = LocalGlass.current
-    val bg = if (selected) Brush.linearGradient(listOf(lerp(scheme.primary, Color.White, 0.22f), scheme.primary))
+    val shape = buttonShape(LocalButtonStyle.current)
+    val bg = if (selected) accent
     else Brush.linearGradient(listOf(glass.fillStrong, glass.fill))
     Box(
         modifier
             .sizeIn(minHeight = 48.dp)
             .padding(vertical = 4.dp)
-            .clip(CircleShape)
+            .clip(shape)
             .background(bg)
-            .border(BorderStroke(1.dp, Brush.linearGradient(listOf(glass.strokeBright, glass.stroke))), CircleShape)
+            .border(BorderStroke(1.dp, Brush.linearGradient(listOf(glass.strokeBright, glass.stroke))), shape)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
@@ -320,6 +363,7 @@ fun GlassDropdownMenu(
 @Composable
 fun GlassSegmented(options: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
+    val accent = accentBrush()
     val glass = LocalGlass.current
     val haptic = LocalHapticFeedback.current
     BoxWithConstraints(
@@ -339,7 +383,7 @@ fun GlassSegmented(options: List<String>, selectedIndex: Int, onSelect: (Int) ->
                 .height(44.dp)
                 .shadow(6.dp, CircleShape, ambientColor = glass.shadow, spotColor = scheme.primary.copy(alpha = 0.45f))
                 .clip(CircleShape)
-                .background(Brush.linearGradient(listOf(lerp(scheme.primary, Color.White, 0.22f), scheme.primary)))
+                .background(accent)
                 .border(BorderStroke(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.1f)))), CircleShape),
         )
         Row(Modifier.fillMaxWidth().height(44.dp)) {

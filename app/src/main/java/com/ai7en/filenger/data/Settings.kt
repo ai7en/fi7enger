@@ -19,6 +19,12 @@ enum class PaletteId { Aurora, Sunset, Mint, Rose, Mono, Dynamic }
 
 enum class DesignStyle { SoftGlass, LiquidGlass, SoftClay }
 
+enum class AccentId { Palette, Blue, Green, Orange, Pink, Red, Violet, Teal, Yellow, Graphite }
+
+enum class IconSet { Duotone, Rounded, Outlined, Filled }
+
+enum class ButtonStyle { Capsule, Tile, Outline, Flat }
+
 enum class StatusStyle { Fade, Panel }
 
 enum class SortField { Name, Size, Date, Type }
@@ -33,6 +39,9 @@ data class AppSettings(
     val statusStyle: StatusStyle = StatusStyle.Fade,
     val designStyle: DesignStyle = DesignStyle.SoftGlass,
     val highRefresh: Boolean = true,
+    val accent: AccentId = AccentId.Palette,
+    val iconSet: IconSet = IconSet.Duotone,
+    val buttonStyle: ButtonStyle = ButtonStyle.Capsule,
 )
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
@@ -54,6 +63,9 @@ class SettingsRepository @Inject constructor(
         val statusStyle = stringPreferencesKey("status_style")
         val designStyle = stringPreferencesKey("design_style")
         val highRefresh = booleanPreferencesKey("high_refresh")
+        val accent = stringPreferencesKey("accent")
+        val iconSet = stringPreferencesKey("icon_set")
+        val buttonStyle = stringPreferencesKey("button_style")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
@@ -67,6 +79,9 @@ class SettingsRepository @Inject constructor(
             statusStyle = parse(p[Keys.statusStyle], StatusStyle.Fade),
             designStyle = parse(p[Keys.designStyle], DesignStyle.SoftGlass),
             highRefresh = p[Keys.highRefresh] ?: true,
+            accent = parse(p[Keys.accent], AccentId.Palette),
+            iconSet = parse(p[Keys.iconSet], IconSet.Duotone),
+            buttonStyle = parse(p[Keys.buttonStyle], ButtonStyle.Capsule),
         )
     }
 
@@ -103,5 +118,17 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setHighRefresh(value: Boolean) {
         context.dataStore.edit { it[Keys.highRefresh] = value }
+    }
+
+    suspend fun setAccent(value: AccentId) {
+        context.dataStore.edit { it[Keys.accent] = value.name }
+    }
+
+    suspend fun setIconSet(value: IconSet) {
+        context.dataStore.edit { it[Keys.iconSet] = value.name }
+    }
+
+    suspend fun setButtonStyle(value: ButtonStyle) {
+        context.dataStore.edit { it[Keys.buttonStyle] = value.name }
     }
 }

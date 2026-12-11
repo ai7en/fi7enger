@@ -17,9 +17,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.ai7en.filenger.data.AccentId
 import com.ai7en.filenger.data.AppSettings
+import com.ai7en.filenger.data.ButtonStyle
+import com.ai7en.filenger.data.IconSet
 import com.ai7en.filenger.data.DesignStyle
 import com.ai7en.filenger.data.PaletteId
 import com.ai7en.filenger.data.ThemeMode
@@ -61,6 +65,24 @@ private fun tokens(dark: Boolean, blobs: List<Color>, design: DesignStyle = Desi
             design,
         )
     }
+}
+
+val LocalFlatAccent = staticCompositionLocalOf { false }
+val LocalIconSet = staticCompositionLocalOf { IconSet.Duotone }
+val LocalButtonStyle = staticCompositionLocalOf { ButtonStyle.Capsule }
+
+/** Однотонные акценты: не зависят от палитры и рисуются без градиента. */
+fun accentColor(id: AccentId, dark: Boolean): Color? = when (id) {
+    AccentId.Palette -> null
+    AccentId.Blue -> if (dark) Color(0xFF5B9BFF) else Color(0xFF1F6FEB)
+    AccentId.Green -> if (dark) Color(0xFF3DDC84) else Color(0xFF1B9E5A)
+    AccentId.Orange -> if (dark) Color(0xFFFF9F43) else Color(0xFFE2761B)
+    AccentId.Pink -> if (dark) Color(0xFFFF6FB5) else Color(0xFFD6336C)
+    AccentId.Red -> if (dark) Color(0xFFFF6B6B) else Color(0xFFD7263D)
+    AccentId.Violet -> if (dark) Color(0xFFA48BFF) else Color(0xFF6C4DE6)
+    AccentId.Teal -> if (dark) Color(0xFF2DD4BF) else Color(0xFF0E9F8F)
+    AccentId.Yellow -> if (dark) Color(0xFFFFD166) else Color(0xFFC99A00)
+    AccentId.Graphite -> if (dark) Color(0xFFB4BCCD) else Color(0xFF3C4458)
 }
 
 val LocalGlass = staticCompositionLocalOf { tokens(true, Palettes.preview(PaletteId.Aurora, true)) }
@@ -120,11 +142,22 @@ fun FilengerTheme(settings: AppSettings, content: @Composable () -> Unit) {
         blobs = if (dark) spec.blobsDark else spec.blobsLight
     }
 
+    val accent = accentColor(settings.accent, dark)
+    val tinted = if (accent == null) scheme else scheme.copy(
+        primary = accent,
+        secondary = accent,
+        tertiary = accent,
+        onPrimary = if (accent.luminance() > 0.5f) Color(0xFF101010) else Color.White,
+    )
     val finalScheme = if (settings.designStyle == DesignStyle.SoftClay) {
-        if (dark) scheme.copy(background = lerp(Color(0xFF1B1D2A), scheme.primary, 0.12f), surface = lerp(Color(0xFF242738), scheme.primary, 0.14f))
-        else scheme.copy(background = lerp(Color(0xFFE3E7F1), scheme.primary, 0.10f), surface = lerp(Color(0xFFEDF0F8), scheme.primary, 0.12f))
-    } else scheme
-    CompositionLocalProvider(LocalGlass provides tokens(dark, blobs, settings.designStyle, scheme.primary)) {
+        if (dark) tinted.copy(background = lerp(Color(0xFF1B1D2A), tinted.primary, 0.12f), surface = lerp(Color(0xFF242738), tinted.primary, 0.14f))
+        else tinted.copy(background = lerp(Color(0xFFE3E7F1), tinted.primary, 0.10f), surface = lerp(Color(0xFFEDF0F8), tinted.primary, 0.12f))
+    } else tinted
+    CompositionLocalProvider(
+        LocalFlatAccent provides (accent != null),
+        LocalIconSet provides settings.iconSet,
+        LocalButtonStyle provides settings.buttonStyle,
+        LocalGlass provides tokens(dark, blobs, settings.designStyle, finalScheme.primary)) {
         MaterialTheme(
             colorScheme = finalScheme,
             typography = Typography(),

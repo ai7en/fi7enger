@@ -44,6 +44,26 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ai7en.filenger.R
 import com.ai7en.filenger.data.PaletteId
 import com.ai7en.filenger.data.ThemeMode
+import androidx.compose.foundation.layout.widthIn
+import com.ai7en.filenger.ui.theme.accentColor
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.material.icons.twotone.Check
+import com.ai7en.filenger.ui.components.GlassTextButton
+import com.ai7en.filenger.ui.components.GlassIconTile
+import com.ai7en.filenger.ui.components.GlassIconButton
+import com.ai7en.filenger.data.IconSet
+import com.ai7en.filenger.data.ButtonStyle
+import com.ai7en.filenger.data.AccentId
+import androidx.compose.material.icons.twotone.Search
+import androidx.compose.material.icons.twotone.Description
+import androidx.compose.material.icons.twotone.FolderZip
+import androidx.compose.material.icons.twotone.Audiotrack
+import androidx.compose.material.icons.twotone.Movie
+import androidx.compose.material.icons.twotone.Image
+import androidx.compose.material.icons.twotone.Folder
+import androidx.compose.material.icons.Icons
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableIntStateOf
 import com.ai7en.filenger.ui.components.GlassButton
 import com.ai7en.filenger.ui.components.GlassCard
 import com.ai7en.filenger.ui.components.GlassSegmented
@@ -57,6 +77,47 @@ private fun paletteLabel(id: PaletteId): Int = when (id) {
     PaletteId.Rose -> R.string.palette_rose
     PaletteId.Mono -> R.string.palette_mono
     PaletteId.Dynamic -> R.string.palette_dynamic
+}
+
+@Composable
+private fun AccentSwatch(id: AccentId, selected: Boolean, onClick: () -> Unit) {
+    val dark = MaterialTheme.colorScheme.background.let { (it.red + it.green + it.blue) / 3f < 0.5f }
+    val color = accentColor(id, dark)
+    val name = stringResource(accentLabel(id))
+    Column(
+        Modifier.clip(MaterialTheme.shapes.medium).clickable(onClick = onClick).padding(4.dp).widthIn(min = 56.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(if (color != null) Brush.linearGradient(listOf(color, color)) else Brush.sweepGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary, MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.primary)))
+                .border(
+                    width = if (selected) 3.dp else 1.dp,
+                    color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                    shape = CircleShape,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (selected) androidx.compose.material3.Icon(Icons.TwoTone.Check, null, Modifier.size(22.dp), tint = if ((color?.luminance() ?: 0f) > 0.5f) Color.Black else Color.White)
+        }
+        Spacer(Modifier.size(4.dp))
+        Text(name, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+    }
+}
+
+private fun accentLabel(id: AccentId) = when (id) {
+    AccentId.Palette -> R.string.accent_palette
+    AccentId.Blue -> R.string.accent_blue
+    AccentId.Green -> R.string.accent_green
+    AccentId.Orange -> R.string.accent_orange
+    AccentId.Pink -> R.string.accent_pink
+    AccentId.Red -> R.string.accent_red
+    AccentId.Violet -> R.string.accent_violet
+    AccentId.Teal -> R.string.accent_teal
+    AccentId.Yellow -> R.string.accent_yellow
+    AccentId.Graphite -> R.string.accent_graphite
 }
 
 @Composable
@@ -74,6 +135,13 @@ fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
             Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.titleLarge)
         }
 
+        var tab by rememberSaveable { mutableIntStateOf(0) }
+        GlassSegmented(
+            listOf(stringResource(R.string.settings_tab_interface), stringResource(R.string.settings_tab_general)),
+            tab,
+            { tab = it },
+        )
+        if (tab == 0) {
         GlassCard(Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.settings_theme), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.size(8.dp))
@@ -142,6 +210,52 @@ fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
         }
 
         GlassCard(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.settings_accent), style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.size(8.dp))
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                AccentId.entries.forEach { id ->
+                    AccentSwatch(id, settings.accent == id) { vm.setAccent(id) }
+                }
+            }
+            Spacer(Modifier.size(4.dp))
+            Text(stringResource(R.string.settings_accent_body), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+
+        GlassCard(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.settings_icons), style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.size(8.dp))
+            val sets = IconSet.entries
+            GlassSegmented(
+                listOf(stringResource(R.string.icons_duotone), stringResource(R.string.icons_rounded), stringResource(R.string.icons_outlined), stringResource(R.string.icons_filled)),
+                sets.indexOf(settings.iconSet),
+                { vm.setIconSet(sets[it]) },
+            )
+            Spacer(Modifier.size(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                listOf(Icons.TwoTone.Folder, Icons.TwoTone.Image, Icons.TwoTone.Movie, Icons.TwoTone.Audiotrack, Icons.TwoTone.FolderZip, Icons.TwoTone.Description).forEach {
+                    GlassIconTile(it, MaterialTheme.colorScheme.primary, size = 44.dp)
+                }
+            }
+        }
+
+        GlassCard(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.settings_buttons), style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.size(8.dp))
+            val styles = ButtonStyle.entries
+            GlassSegmented(
+                listOf(stringResource(R.string.buttons_capsule), stringResource(R.string.buttons_tile), stringResource(R.string.buttons_outline), stringResource(R.string.buttons_flat)),
+                styles.indexOf(settings.buttonStyle),
+                { vm.setButtonStyle(styles[it]) },
+            )
+            Spacer(Modifier.size(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                GlassButton({}) { Text(stringResource(R.string.action_ok)) }
+                GlassTextButton({}) { Text(stringResource(R.string.action_cancel)) }
+                GlassIconButton({}, Icons.TwoTone.Search, null)
+            }
+        }
+
+        GlassCard(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.settings_refresh), style = MaterialTheme.typography.titleMedium)
@@ -151,6 +265,7 @@ fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
             }
         }
 
+        } else {
         var showTrash by remember { mutableStateOf(false) }
         GlassCard(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -183,6 +298,7 @@ fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
             Text(stringResource(R.string.settings_about), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.size(4.dp))
             Text(stringResource(R.string.settings_about_body), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         }
         Spacer(Modifier.size(120.dp))
     }

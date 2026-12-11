@@ -11,7 +11,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.twotone.DeleteForever
 import androidx.compose.material.icons.twotone.RestoreFromTrash
-import androidx.compose.material3.Icon
+import com.ai7en.filenger.ui.components.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
