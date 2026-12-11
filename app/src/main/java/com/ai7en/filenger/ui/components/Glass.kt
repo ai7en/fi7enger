@@ -33,6 +33,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -99,8 +102,13 @@ fun GlassBackground(modifier: Modifier = Modifier, content: @Composable BoxScope
                     .drawBehind {
                         val w = size.width
                         val h = size.height
-                        if (glass.design != DesignStyle.SoftClay) {
-                            val boost = if (glass.design == DesignStyle.LiquidGlass) 1.4f else 1f
+                        run {
+                            // У Soft Clay пятна палитры еле заметны, но фон всё равно «окрашен» выбранной гаммой.
+                            val boost = when (glass.design) {
+                                DesignStyle.LiquidGlass -> 1.4f
+                                DesignStyle.SoftClay -> 0.35f
+                                else -> 1f
+                            }
                             blob(glass.blobs[0], Offset(w * 0.08f, h * 0.10f), w * 0.95f, boost)
                             blob(glass.blobs[1], Offset(w * 0.98f, h * 0.45f), w * 0.85f, boost)
                             blob(glass.blobs[2], Offset(w * 0.05f, h * 0.92f), w * 0.95f, boost)
@@ -162,8 +170,8 @@ fun GlassCard(
             style = HazeStyle(
                 backgroundColor = background,
                 tint = HazeTint(fill),
-                blurRadius = if (liquid) 14.dp else 24.dp,
-                noiseFactor = if (liquid) 0.02f else 0.04f,
+                blurRadius = if (liquid) 8.dp else 24.dp,
+                noiseFactor = if (liquid) 0f else 0.04f,
             ),
         )
         else -> m.background(fill)
@@ -172,9 +180,9 @@ fun GlassCard(
         // Зеркальный блик сверху и мягкая «линза» по диагонали.
         m = m.background(
             Brush.linearGradient(
-                0f to Color.White.copy(alpha = 0.24f),
-                0.45f to Color.White.copy(alpha = 0.02f),
-                1f to Color.White.copy(alpha = 0.12f),
+                0f to Color.White.copy(alpha = 0.20f),
+                0.5f to Color.Transparent,
+                1f to Color.White.copy(alpha = 0.08f),
             ),
         )
     }
@@ -185,6 +193,7 @@ fun GlassCard(
         else -> Brush.linearGradient(listOf(glass.strokeBright, glass.stroke))
     }
     m = m.border(BorderStroke(if (highlight) 1.5.dp else if (liquid) 1.2.dp else 1.dp, borderBrush), shape)
+    if (liquid) m = m.liquidRim(shape)
     if (onClick != null || onLongClick != null) {
         val src = interactionSource ?: remember { MutableInteractionSource() }
         m = m.combinedClickable(
@@ -268,4 +277,26 @@ fun StatusBarGlass(panelHeight: Dp, modifier: Modifier = Modifier) {
             Box(m.border(BorderStroke(1.dp, Brush.verticalGradient(listOf(Color.Transparent, glass.strokeBright.copy(alpha = 0.5f)))), shape))
         }
     }
+}
+
+/**
+ * Имитация преломления на краю «жидкого стекла»: цветная кайма (хроматическая аберрация), широкий внутренний
+ * блик-мениск и тонкая светлая кромка. Настоящее искажение фона на Android без своего шейдера недоступно.
+ */
+private fun Modifier.liquidRim(shape: Shape): Modifier = drawWithContent {
+    drawContent()
+    val outline = shape.createOutline(size, layoutDirection, this)
+    val px = 1.dp.toPx()
+    translate(-1.3f * px, -1.3f * px) { drawOutline(outline, Color(0x6630E0FF), style = Stroke(1.4f * px)) }
+    translate(1.3f * px, 1.3f * px) { drawOutline(outline, Color(0x66FF55C8), style = Stroke(1.4f * px)) }
+    drawOutline(
+        outline,
+        Brush.linearGradient(
+            0f to Color.White.copy(alpha = 0.38f),
+            0.35f to Color.White.copy(alpha = 0.03f),
+            0.65f to Color.White.copy(alpha = 0.03f),
+            1f to Color.White.copy(alpha = 0.24f),
+        ),
+        style = Stroke(9f * px),
+    )
 }

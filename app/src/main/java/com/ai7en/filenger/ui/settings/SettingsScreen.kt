@@ -141,6 +141,16 @@ fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
             }
         }
 
+        GlassCard(Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.settings_refresh), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.settings_refresh_body), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                GlassSwitch(settings.highRefresh, { vm.setHighRefresh(it) })
+            }
+        }
+
         var showTrash by remember { mutableStateOf(false) }
         GlassCard(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {

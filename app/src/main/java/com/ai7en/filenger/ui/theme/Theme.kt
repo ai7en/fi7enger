@@ -35,7 +35,7 @@ data class GlassTokens(
     val design: DesignStyle = DesignStyle.SoftGlass,
 )
 
-private fun tokens(dark: Boolean, blobs: List<Color>, design: DesignStyle = DesignStyle.SoftGlass) = when (design) {
+private fun tokens(dark: Boolean, blobs: List<Color>, design: DesignStyle = DesignStyle.SoftGlass, tint: Color = Color.Unspecified) = when (design) {
     DesignStyle.SoftGlass -> if (dark) {
         GlassTokens(Color(0x26FFFFFF), Color(0x3DFFFFFF), Color(0x26FFFFFF), Color(0x66FFFFFF), Color(0x99000000), blobs, design)
     } else {
@@ -43,15 +43,23 @@ private fun tokens(dark: Boolean, blobs: List<Color>, design: DesignStyle = Desi
     }
     // Liquid Glass: почти прозрачные поверхности, яркие блики по краю.
     DesignStyle.LiquidGlass -> if (dark) {
-        GlassTokens(Color(0x1FFFFFFF), Color(0x38FFFFFF), Color(0x40FFFFFF), Color(0xD9FFFFFF), Color(0x66000000), blobs, design)
+        GlassTokens(Color(0x14FFFFFF), Color(0x2EFFFFFF), Color(0x38FFFFFF), Color(0xE6FFFFFF), Color(0x55000000), blobs, design)
     } else {
-        GlassTokens(Color(0x66FFFFFF), Color(0xA6FFFFFF), Color(0x80FFFFFF), Color(0xFFFFFFFF), Color(0x332A3A7A), blobs, design)
+        GlassTokens(Color(0x4DFFFFFF), Color(0x8CFFFFFF), Color(0x80FFFFFF), Color(0xFFFFFFFF), Color(0x302A3A7A), blobs, design)
     }
-    // Soft Clay: матовые непрозрачные «выпуклые» поверхности.
-    DesignStyle.SoftClay -> if (dark) {
-        GlassTokens(Color(0xFF242738), Color(0xFF2E3246), Color(0x14FFFFFF), Color(0x33FFFFFF), Color(0xD9000000), blobs, design)
-    } else {
-        GlassTokens(Color(0xFFEDF0F8), Color(0xFFFFFFFF), Color(0x14000000), Color(0xFFFFFFFF), Color(0x666A7A9A), blobs, design)
+    // Soft Clay: матовые непрозрачные «выпуклые» поверхности, подкрашенные цветом выбранной палитры.
+    DesignStyle.SoftClay -> {
+        val base = if (dark) Color(0xFF242738) else Color(0xFFEDF0F8)
+        val strong = if (dark) Color(0xFF2F3347) else Color.White
+        GlassTokens(
+            lerp(base, tint, if (dark) 0.14f else 0.12f),
+            lerp(strong, tint, if (dark) 0.22f else 0.08f),
+            if (dark) Color(0x14FFFFFF) else Color(0x14000000),
+            if (dark) Color(0x33FFFFFF) else Color(0xFFFFFFFF),
+            if (dark) Color(0xD9000000) else Color(0x666A7A9A),
+            blobs,
+            design,
+        )
     }
 }
 
@@ -113,9 +121,10 @@ fun FilengerTheme(settings: AppSettings, content: @Composable () -> Unit) {
     }
 
     val finalScheme = if (settings.designStyle == DesignStyle.SoftClay) {
-        if (dark) scheme.copy(background = Color(0xFF1B1D2A), surface = Color(0xFF242738)) else scheme.copy(background = Color(0xFFE3E7F1), surface = Color(0xFFEDF0F8))
+        if (dark) scheme.copy(background = lerp(Color(0xFF1B1D2A), scheme.primary, 0.12f), surface = lerp(Color(0xFF242738), scheme.primary, 0.14f))
+        else scheme.copy(background = lerp(Color(0xFFE3E7F1), scheme.primary, 0.10f), surface = lerp(Color(0xFFEDF0F8), scheme.primary, 0.12f))
     } else scheme
-    CompositionLocalProvider(LocalGlass provides tokens(dark, blobs, settings.designStyle)) {
+    CompositionLocalProvider(LocalGlass provides tokens(dark, blobs, settings.designStyle, scheme.primary)) {
         MaterialTheme(
             colorScheme = finalScheme,
             typography = Typography(),

@@ -165,4 +165,6 @@
     <string name="design_soft_glass_desc">Матовое стекло и мягкий блюр.</string>
     <string name="design_liquid_desc">Прозрачные капли с яркими бликами по краю, в духе iOS.</string>
     <string name="design_clay_desc">Матовые объёмные карточки без блюра, лёгкий режим.</string>
+    <string name="settings_refresh">Высокая частота обновления</string>
+    <string name="settings_refresh_body">Использовать максимальную частоту экрана (90, 120 Гц и выше), если устройство её поддерживает</string>
 </resources>

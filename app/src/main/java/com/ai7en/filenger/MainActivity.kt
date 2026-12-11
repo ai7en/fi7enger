@@ -1,5 +1,6 @@
 package com.ai7en.filenger
 
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -9,6 +10,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import com.ai7en.filenger.ui.components.LocalStatusStyle
 import com.ai7en.filenger.data.ThemeMode
 import androidx.activity.viewModels
@@ -40,9 +42,30 @@ class MainActivity : ComponentActivity() {
                 )
                 onDispose {}
             }
+            LaunchedEffect(settings.highRefresh) { applyRefreshRate(settings.highRefresh) }
             FilengerTheme(settings) {
                 CompositionLocalProvider(LocalStatusStyle provides settings.statusStyle) { FilengerRoot() }
             }
         }
+    }
+
+    /**
+     * Многие прошивки держат приложения на 60 Гц, пока те явно не попросят режим с большей частотой.
+     * Берём самый быстрый режим с текущим разрешением (чтобы экран не переключал размер картинки).
+     */
+    @Suppress("DEPRECATION")
+    private fun applyRefreshRate(enabled: Boolean) {
+        val display = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display else windowManager.defaultDisplay
+        val params = window.attributes
+        if (enabled && display != null) {
+            val current = display.mode
+            val best = display.supportedModes
+                .filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
+                .maxByOrNull { it.refreshRate }
+            params.preferredDisplayModeId = best?.modeId ?: 0
+        } else {
+            params.preferredDisplayModeId = 0
+        }
+        window.attributes = params
     }
 }

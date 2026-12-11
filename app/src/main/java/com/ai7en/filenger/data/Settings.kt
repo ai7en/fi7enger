@@ -32,6 +32,7 @@ data class AppSettings(
     val useTrash: Boolean = true,
     val statusStyle: StatusStyle = StatusStyle.Fade,
     val designStyle: DesignStyle = DesignStyle.SoftGlass,
+    val highRefresh: Boolean = true,
 )
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
@@ -52,6 +53,7 @@ class SettingsRepository @Inject constructor(
         val useTrash = booleanPreferencesKey("use_trash")
         val statusStyle = stringPreferencesKey("status_style")
         val designStyle = stringPreferencesKey("design_style")
+        val highRefresh = booleanPreferencesKey("high_refresh")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
@@ -64,6 +66,7 @@ class SettingsRepository @Inject constructor(
             useTrash = p[Keys.useTrash] ?: true,
             statusStyle = parse(p[Keys.statusStyle], StatusStyle.Fade),
             designStyle = parse(p[Keys.designStyle], DesignStyle.SoftGlass),
+            highRefresh = p[Keys.highRefresh] ?: true,
         )
     }
 
@@ -96,5 +99,9 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setDesignStyle(value: DesignStyle) {
         context.dataStore.edit { it[Keys.designStyle] = value.name }
+    }
+
+    suspend fun setHighRefresh(value: Boolean) {
+        context.dataStore.edit { it[Keys.highRefresh] = value }
     }
 }

@@ -165,4 +165,6 @@
     <string name="design_soft_glass_desc">Frosted glass with soft blur.</string>
     <string name="design_liquid_desc">Translucent drops with bright edge highlights, iOS-inspired.</string>
     <string name="design_clay_desc">Matte raised cards without blur, light on resources.</string>
+    <string name="settings_refresh">High refresh rate</string>
+    <string name="settings_refresh_body">Use the display's maximum refresh rate (90, 120 Hz and up) when supported</string>
 </resources>
