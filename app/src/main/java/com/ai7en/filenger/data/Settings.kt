@@ -17,6 +17,8 @@ enum class ThemeMode { System, Light, Dark }
 
 enum class PaletteId { Aurora, Sunset, Mint, Rose, Mono, Dynamic }
 
+enum class DesignStyle { SoftGlass, LiquidGlass, SoftClay }
+
 enum class StatusStyle { Fade, Panel }
 
 enum class SortField { Name, Size, Date, Type }
@@ -29,6 +31,7 @@ data class AppSettings(
     val foldersFirst: Boolean = true,
     val useTrash: Boolean = true,
     val statusStyle: StatusStyle = StatusStyle.Fade,
+    val designStyle: DesignStyle = DesignStyle.SoftGlass,
 )
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
@@ -48,6 +51,7 @@ class SettingsRepository @Inject constructor(
         val foldersFirst = booleanPreferencesKey("folders_first")
         val useTrash = booleanPreferencesKey("use_trash")
         val statusStyle = stringPreferencesKey("status_style")
+        val designStyle = stringPreferencesKey("design_style")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
@@ -59,6 +63,7 @@ class SettingsRepository @Inject constructor(
             foldersFirst = p[Keys.foldersFirst] ?: true,
             useTrash = p[Keys.useTrash] ?: true,
             statusStyle = parse(p[Keys.statusStyle], StatusStyle.Fade),
+            designStyle = parse(p[Keys.designStyle], DesignStyle.SoftGlass),
         )
     }
 
@@ -87,5 +92,9 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setStatusStyle(value: StatusStyle) {
         context.dataStore.edit { it[Keys.statusStyle] = value.name }
+    }
+
+    suspend fun setDesignStyle(value: DesignStyle) {
+        context.dataStore.edit { it[Keys.designStyle] = value.name }
     }
 }

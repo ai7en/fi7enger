@@ -5,7 +5,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -23,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import com.ai7en.filenger.data.DesignStyle
 import com.ai7en.filenger.data.StatusStyle
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -64,13 +67,13 @@ fun Modifier.glassSource(): Modifier {
  * Размытие слоя (Modifier.blur) здесь не нужно: градиент и так плавно уходит в прозрачность,
  * а блюр по границам слоя давал на фоне прямоугольные «ступеньки».
  */
-private fun DrawScope.blob(color: Color, center: Offset, radius: Float) {
+private fun DrawScope.blob(color: Color, center: Offset, radius: Float, boost: Float = 1f) {
     drawCircle(
         brush = Brush.radialGradient(
             colorStops = arrayOf(
-                0f to color.copy(alpha = 0.80f),
-                0.35f to color.copy(alpha = 0.45f),
-                0.70f to color.copy(alpha = 0.14f),
+                0f to color.copy(alpha = (0.80f * boost).coerceAtMost(1f)),
+                0.35f to color.copy(alpha = (0.45f * boost).coerceAtMost(1f)),
+                0.70f to color.copy(alpha = (0.14f * boost).coerceAtMost(1f)),
                 1f to Color.Transparent,
             ),
             center = center,
@@ -96,9 +99,12 @@ fun GlassBackground(modifier: Modifier = Modifier, content: @Composable BoxScope
                     .drawBehind {
                         val w = size.width
                         val h = size.height
-                        blob(glass.blobs[0], Offset(w * 0.08f, h * 0.10f), w * 0.95f)
-                        blob(glass.blobs[1], Offset(w * 0.98f, h * 0.45f), w * 0.85f)
-                        blob(glass.blobs[2], Offset(w * 0.05f, h * 0.92f), w * 0.95f)
+                        if (glass.design != DesignStyle.SoftClay) {
+                            val boost = if (glass.design == DesignStyle.LiquidGlass) 1.4f else 1f
+                            blob(glass.blobs[0], Offset(w * 0.08f, h * 0.10f), w * 0.95f, boost)
+                            blob(glass.blobs[1], Offset(w * 0.98f, h * 0.45f), w * 0.85f, boost)
+                            blob(glass.blobs[2], Offset(w * 0.05f, h * 0.92f), w * 0.95f, boost)
+                        }
                     },
             )
             content()
@@ -117,6 +123,7 @@ fun GlassCard(
     shape: Shape = RoundedCornerShape(28.dp),
     strong: Boolean = false,
     highlight: Boolean = false,
+    interactionSource: MutableInteractionSource? = null,
     blur: Boolean = true,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
@@ -126,42 +133,66 @@ fun GlassCard(
     val glass = LocalGlass.current
     val hazeState = LocalHazeState.current
     val primary = MaterialTheme.colorScheme.primary
+    val background = MaterialTheme.colorScheme.background
+    val design = glass.design
+    val clay = design == DesignStyle.SoftClay
+    val liquid = design == DesignStyle.LiquidGlass
     val fill = when {
-        highlight -> androidx.compose.ui.graphics.lerp(glass.fill, primary.copy(alpha = 0.30f), 0.6f)
+        highlight && !clay -> androidx.compose.ui.graphics.lerp(glass.fill, primary.copy(alpha = 0.30f), 0.6f)
         strong -> glass.fillStrong
         else -> glass.fill
     }
-    val background = MaterialTheme.colorScheme.background
-
-    val useBlur = blur && hazeState != null && blurSupported
+    val useBlur = blur && hazeState != null && blurSupported && !clay
 
     // Платформенная тень просвечивает сквозь полупрозрачную заливку и рисует внутри карточки
     // прямоугольную полосу. Под блюром лежит непрозрачная подложка, и тень не видна,
-    // поэтому тень оставляем только там, а у обычных строк её нет.
-    var m = if (useBlur) {
-        modifier.shadow(10.dp, shape, ambientColor = glass.shadow, spotColor = glass.shadow)
-    } else {
-        modifier
+    // поэтому тень оставляем только там (и у непрозрачного Soft Clay), а у обычных строк её нет.
+    var m = when {
+        clay -> if (highlight) modifier else modifier.shadow(9.dp, shape, ambientColor = glass.shadow, spotColor = glass.shadow)
+        useBlur -> modifier.shadow(if (liquid) 14.dp else 10.dp, shape, ambientColor = glass.shadow, spotColor = glass.shadow)
+        else -> modifier
     }.clip(shape)
-    m = if (useBlur && hazeState != null) {
-        m.hazeEffect(
+    m = when {
+        clay -> m.background(
+            if (highlight) Brush.linearGradient(listOf(androidx.compose.ui.graphics.lerp(glass.fill, Color.Black, 0.35f), glass.fill))
+            else Brush.linearGradient(listOf(glass.fillStrong, glass.fill)),
+        )
+        useBlur && hazeState != null -> m.hazeEffect(
             state = hazeState,
             style = HazeStyle(
                 backgroundColor = background,
                 tint = HazeTint(fill),
-                blurRadius = 24.dp,
-                noiseFactor = 0.04f,
+                blurRadius = if (liquid) 14.dp else 24.dp,
+                noiseFactor = if (liquid) 0.02f else 0.04f,
             ),
         )
-    } else {
-        m.background(fill)
+        else -> m.background(fill)
     }
-    m = m.border(
-        BorderStroke(if (highlight) 1.5.dp else 1.dp, if (highlight) Brush.linearGradient(listOf(primary.copy(alpha = 0.9f), primary.copy(alpha = 0.4f))) else Brush.linearGradient(listOf(glass.strokeBright, glass.stroke))),
-        shape,
-    )
+    if (liquid) {
+        // Зеркальный блик сверху и мягкая «линза» по диагонали.
+        m = m.background(
+            Brush.linearGradient(
+                0f to Color.White.copy(alpha = 0.24f),
+                0.45f to Color.White.copy(alpha = 0.02f),
+                1f to Color.White.copy(alpha = 0.12f),
+            ),
+        )
+    }
+    val borderBrush = when {
+        highlight -> Brush.linearGradient(listOf(primary.copy(alpha = 0.9f), primary.copy(alpha = 0.4f)))
+        liquid -> Brush.linearGradient(listOf(glass.strokeBright, glass.stroke, glass.strokeBright.copy(alpha = 0.55f)))
+        clay -> Brush.linearGradient(listOf(glass.strokeBright, Color.Transparent, glass.stroke))
+        else -> Brush.linearGradient(listOf(glass.strokeBright, glass.stroke))
+    }
+    m = m.border(BorderStroke(if (highlight) 1.5.dp else if (liquid) 1.2.dp else 1.dp, borderBrush), shape)
     if (onClick != null || onLongClick != null) {
-        m = m.combinedClickable(onClick = { onClick?.invoke() }, onLongClick = onLongClick)
+        val src = interactionSource ?: remember { MutableInteractionSource() }
+        m = m.combinedClickable(
+            interactionSource = src,
+            indication = LocalIndication.current,
+            onClick = { onClick?.invoke() },
+            onLongClick = onLongClick,
+        )
     }
     Column(m.padding(contentPadding), content = content)
 }

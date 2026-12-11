@@ -46,7 +46,7 @@ import com.ai7en.filenger.data.PaletteId
 import com.ai7en.filenger.data.ThemeMode
 import com.ai7en.filenger.ui.components.GlassButton
 import com.ai7en.filenger.ui.components.GlassCard
-import com.ai7en.filenger.ui.components.GlassChip
+import com.ai7en.filenger.ui.components.GlassSegmented
 import com.ai7en.filenger.ui.components.GlassSwitch
 import com.ai7en.filenger.ui.theme.Palettes
 
@@ -77,36 +77,52 @@ fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
         GlassCard(Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.settings_theme), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.size(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(
-                    ThemeMode.System to R.string.theme_system,
-                    ThemeMode.Light to R.string.theme_light,
-                    ThemeMode.Dark to R.string.theme_dark,
-                ).forEach { (mode, label) ->
-                    GlassChip(
-                        selected = settings.themeMode == mode,
-                        onClick = { vm.setTheme(mode) },
-                        label = stringResource(label),
-                    )
-                }
-            }
+            val modes = listOf(ThemeMode.System, ThemeMode.Light, ThemeMode.Dark)
+            GlassSegmented(
+                listOf(stringResource(R.string.theme_system), stringResource(R.string.theme_light), stringResource(R.string.theme_dark)),
+                modes.indexOf(settings.themeMode),
+                { vm.setTheme(modes[it]) },
+            )
+        }
+
+        GlassCard(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.settings_design), style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.size(8.dp))
+            val designs = com.ai7en.filenger.data.DesignStyle.entries
+            GlassSegmented(
+                listOf(stringResource(R.string.design_soft_glass), stringResource(R.string.design_liquid), stringResource(R.string.design_clay)),
+                designs.indexOf(settings.designStyle),
+                { vm.setDesignStyle(designs[it]) },
+            )
+            Spacer(Modifier.size(8.dp))
+            Text(
+                stringResource(
+                    when (settings.designStyle) {
+                        com.ai7en.filenger.data.DesignStyle.SoftGlass -> R.string.design_soft_glass_desc
+                        com.ai7en.filenger.data.DesignStyle.LiquidGlass -> R.string.design_liquid_desc
+                        com.ai7en.filenger.data.DesignStyle.SoftClay -> R.string.design_clay_desc
+                    },
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
 
         GlassCard(Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.settings_status_bar), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.size(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(
-                    com.ai7en.filenger.data.StatusStyle.Fade to R.string.status_fade,
-                    com.ai7en.filenger.data.StatusStyle.Panel to R.string.status_panel,
-                ).forEach { (style, label) ->
-                    GlassChip(
-                        selected = settings.statusStyle == style,
-                        onClick = { vm.setStatusStyle(style) },
-                        label = stringResource(label),
-                    )
-                }
-            }
+            val styles = com.ai7en.filenger.data.StatusStyle.entries
+            GlassSegmented(
+                listOf(stringResource(R.string.status_fade), stringResource(R.string.status_panel)),
+                styles.indexOf(settings.statusStyle),
+                { vm.setStatusStyle(styles[it]) },
+            )
+            Spacer(Modifier.size(8.dp))
+            Text(
+                stringResource(if (settings.statusStyle == com.ai7en.filenger.data.StatusStyle.Fade) R.string.status_fade_desc else R.string.status_panel_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
 
         GlassCard(Modifier.fillMaxWidth()) {

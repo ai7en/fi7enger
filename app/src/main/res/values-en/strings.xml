@@ -154,6 +154,15 @@
     <string name="analyze_total">Total: %1$s</string>
     <string name="widget_description">Free space in internal storage</string>
     <string name="settings_status_bar">Status bar</string>
-    <string name="status_fade">Fading blur</string>
-    <string name="status_panel">Glass panel</string>
+    <string name="status_fade">Blur</string>
+    <string name="status_panel">Panel</string>
+    <string name="status_fade_desc">Fading blur: the list softly blurs under the status bar.</string>
+    <string name="status_panel_desc">Glass panel: status bar, header and tabs on one plate.</string>
+    <string name="settings_design">Appearance</string>
+    <string name="design_soft_glass">Soft Glass</string>
+    <string name="design_liquid">Liquid Glass</string>
+    <string name="design_clay">Soft Clay</string>
+    <string name="design_soft_glass_desc">Frosted glass with soft blur.</string>
+    <string name="design_liquid_desc">Translucent drops with bright edge highlights, iOS-inspired.</string>
+    <string name="design_clay_desc">Matte raised cards without blur, light on resources.</string>
 </resources>

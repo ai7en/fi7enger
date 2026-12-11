@@ -154,6 +154,15 @@
     <string name="analyze_total">Всего: %1$s</string>
     <string name="widget_description">Свободное место во внутренней памяти</string>
     <string name="settings_status_bar">Строка состояния</string>
-    <string name="status_fade">Растворяющийся блюр</string>
-    <string name="status_panel">Стеклянная панель</string>
+    <string name="status_fade">Блюр</string>
+    <string name="status_panel">Панель</string>
+    <string name="status_fade_desc">Растворяющийся блюр: список плавно размывается под строкой состояния.</string>
+    <string name="status_panel_desc">Стеклянная панель: строка состояния, шапка и вкладки на одной плашке.</string>
+    <string name="settings_design">Оформление</string>
+    <string name="design_soft_glass">Soft Glass</string>
+    <string name="design_liquid">Liquid Glass</string>
+    <string name="design_clay">Soft Clay</string>
+    <string name="design_soft_glass_desc">Матовое стекло и мягкий блюр.</string>
+    <string name="design_liquid_desc">Прозрачные капли с яркими бликами по краю, в духе iOS.</string>
+    <string name="design_clay_desc">Матовые объёмные карточки без блюра, лёгкий режим.</string>
 </resources>

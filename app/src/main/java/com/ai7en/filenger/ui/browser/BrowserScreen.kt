@@ -10,6 +10,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.material.icons.twotone.Code
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -492,6 +495,7 @@ private fun HeaderCard(
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun FileRow(
     modifier: Modifier = Modifier,
@@ -503,8 +507,13 @@ private fun FileRow(
     onMore: () -> Unit,
 ) {
     val kind = file.kind()
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    // Длинное имя медленно бежит, пока строку удерживают пальцем и пока она выбрана.
+    val scrolling = pressed || selected
     GlassCard(
         modifier.fillMaxWidth(),
+        interactionSource = source,
         shape = RoundedCornerShape(22.dp),
         highlight = selected,
         blur = false,
@@ -525,7 +534,12 @@ private fun FileRow(
             }
             Spacer(Modifier.size(10.dp))
             Column(Modifier.weight(1f)) {
-                Text(file.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    file.name,
+                    modifier = if (scrolling) Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 300, repeatDelayMillis = 1200, velocity = 28.dp) else Modifier,
+                    maxLines = 1,
+                    overflow = if (scrolling) TextOverflow.Clip else TextOverflow.Ellipsis,
+                )
                 val meta = buildString {
                     if (!file.isDir) append(formatSize(file.size)).append(" · ")
                     if (file.modified > 0) append(DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(file.modified)))

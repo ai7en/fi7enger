@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.ai7en.filenger.data.AppSettings
+import com.ai7en.filenger.data.DesignStyle
 import com.ai7en.filenger.data.PaletteId
 import com.ai7en.filenger.data.ThemeMode
 
@@ -31,26 +32,27 @@ data class GlassTokens(
     val strokeBright: Color,
     val shadow: Color,
     val blobs: List<Color>,
+    val design: DesignStyle = DesignStyle.SoftGlass,
 )
 
-private fun tokens(dark: Boolean, blobs: List<Color>) = if (dark) {
-    GlassTokens(
-        fill = Color(0x26FFFFFF),
-        fillStrong = Color(0x3DFFFFFF),
-        stroke = Color(0x26FFFFFF),
-        strokeBright = Color(0x66FFFFFF),
-        shadow = Color(0x99000000),
-        blobs = blobs,
-    )
-} else {
-    GlassTokens(
-        fill = Color(0x80FFFFFF),
-        fillStrong = Color(0xB3FFFFFF),
-        stroke = Color(0x33FFFFFF),
-        strokeBright = Color(0xFFFFFFFF),
-        shadow = Color(0x552A3A7A),
-        blobs = blobs,
-    )
+private fun tokens(dark: Boolean, blobs: List<Color>, design: DesignStyle = DesignStyle.SoftGlass) = when (design) {
+    DesignStyle.SoftGlass -> if (dark) {
+        GlassTokens(Color(0x26FFFFFF), Color(0x3DFFFFFF), Color(0x26FFFFFF), Color(0x66FFFFFF), Color(0x99000000), blobs, design)
+    } else {
+        GlassTokens(Color(0x80FFFFFF), Color(0xB3FFFFFF), Color(0x33FFFFFF), Color(0xFFFFFFFF), Color(0x552A3A7A), blobs, design)
+    }
+    // Liquid Glass: почти прозрачные поверхности, яркие блики по краю.
+    DesignStyle.LiquidGlass -> if (dark) {
+        GlassTokens(Color(0x1FFFFFFF), Color(0x38FFFFFF), Color(0x40FFFFFF), Color(0xD9FFFFFF), Color(0x66000000), blobs, design)
+    } else {
+        GlassTokens(Color(0x66FFFFFF), Color(0xA6FFFFFF), Color(0x80FFFFFF), Color(0xFFFFFFFF), Color(0x332A3A7A), blobs, design)
+    }
+    // Soft Clay: матовые непрозрачные «выпуклые» поверхности.
+    DesignStyle.SoftClay -> if (dark) {
+        GlassTokens(Color(0xFF242738), Color(0xFF2E3246), Color(0x14FFFFFF), Color(0x33FFFFFF), Color(0xD9000000), blobs, design)
+    } else {
+        GlassTokens(Color(0xFFEDF0F8), Color(0xFFFFFFFF), Color(0x14000000), Color(0xFFFFFFFF), Color(0x666A7A9A), blobs, design)
+    }
 }
 
 val LocalGlass = staticCompositionLocalOf { tokens(true, Palettes.preview(PaletteId.Aurora, true)) }
@@ -110,14 +112,17 @@ fun FilengerTheme(settings: AppSettings, content: @Composable () -> Unit) {
         blobs = if (dark) spec.blobsDark else spec.blobsLight
     }
 
-    CompositionLocalProvider(LocalGlass provides tokens(dark, blobs)) {
+    val finalScheme = if (settings.designStyle == DesignStyle.SoftClay) {
+        if (dark) scheme.copy(background = Color(0xFF1B1D2A), surface = Color(0xFF242738)) else scheme.copy(background = Color(0xFFE3E7F1), surface = Color(0xFFEDF0F8))
+    } else scheme
+    CompositionLocalProvider(LocalGlass provides tokens(dark, blobs, settings.designStyle)) {
         MaterialTheme(
-            colorScheme = scheme,
+            colorScheme = finalScheme,
             typography = Typography(),
             shapes = FilengerShapes,
         ) {
             // Без Surface цвет контента по умолчанию чёрный: на тёмном фоне текст и значки не читались.
-            CompositionLocalProvider(LocalContentColor provides scheme.onBackground, content = content)
+            CompositionLocalProvider(LocalContentColor provides finalScheme.onBackground, content = content)
         }
     }
 }

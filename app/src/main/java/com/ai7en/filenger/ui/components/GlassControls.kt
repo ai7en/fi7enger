@@ -9,6 +9,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -309,4 +314,59 @@ fun GlassDropdownMenu(
         shadowElevation = 16.dp,
         content = content,
     )
+}
+
+/** Сегментный переключатель: общая дорожка, выбранный сегмент пружинисто «переезжает». Подписи всегда в одну строку. */
+@Composable
+fun GlassSegmented(options: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val glass = LocalGlass.current
+    val haptic = LocalHapticFeedback.current
+    BoxWithConstraints(
+        modifier
+            .fillMaxWidth()
+            .clip(CircleShape)
+            .background(glass.fill)
+            .border(BorderStroke(1.dp, Brush.linearGradient(listOf(glass.strokeBright, glass.stroke))), CircleShape)
+            .padding(4.dp),
+    ) {
+        val segment = maxWidth / options.size
+        val x by animateDpAsState(segment * selectedIndex, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMediumLow), label = "segment")
+        Box(
+            Modifier
+                .offset(x = x)
+                .width(segment)
+                .height(44.dp)
+                .shadow(6.dp, CircleShape, ambientColor = glass.shadow, spotColor = scheme.primary.copy(alpha = 0.45f))
+                .clip(CircleShape)
+                .background(Brush.linearGradient(listOf(lerp(scheme.primary, Color.White, 0.22f), scheme.primary)))
+                .border(BorderStroke(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.1f)))), CircleShape),
+        )
+        Row(Modifier.fillMaxWidth().height(44.dp)) {
+            options.forEachIndexed { i, label ->
+                val selected = i == selectedIndex
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .selectable(selected = selected, role = Role.RadioButton) {
+                            if (!selected) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSelect(i)
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (selected) scheme.onPrimary else scheme.onSurface,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
+                }
+            }
+        }
+    }
 }
