@@ -59,7 +59,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import com.ai7en.filenger.data.ButtonStyle
+import com.ai7en.filenger.data.IconSet
 import com.ai7en.filenger.ui.theme.LocalButtonStyle
+import com.ai7en.filenger.ui.theme.LocalIconSet
 import com.ai7en.filenger.ui.theme.LocalFlatAccent
 import com.ai7en.filenger.ui.theme.LocalGlass
 
@@ -155,7 +157,7 @@ fun GlassIconButton(
             contentAlignment = Alignment.Center,
         ) {
             if (tint == Color.Unspecified) {
-                GradientIcon(icon, contentDescription, Modifier.size(20.dp), MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary)
+                GradientIcon(icon, contentDescription, Modifier.size(20.dp), MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary, flat = MaterialTheme.colorScheme.primary)
             } else {
                 Icon(icon, contentDescription, Modifier.size(20.dp), tint = tint)
             }
@@ -227,7 +229,11 @@ fun GlassSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: 
 
 /** Иконка с диагональной градиентной заливкой (двухтоновый значок в общей палитре). */
 @Composable
-fun GradientIcon(icon: ImageVector, contentDescription: String?, modifier: Modifier = Modifier, from: Color, to: Color) {
+fun GradientIcon(icon: ImageVector, contentDescription: String?, modifier: Modifier = Modifier, from: Color, to: Color, flat: Color = to) {
+    if (LocalIconSet.current == IconSet.Solid) {
+        Icon(icon, contentDescription, modifier, tint = flat)
+        return
+    }
     Icon(
         icon,
         contentDescription,
@@ -402,7 +408,7 @@ fun GlassSegmented(options: List<String>, selectedIndex: Int, onSelect: (Int) ->
                 ) {
                     Text(
                         label,
-                        style = MaterialTheme.typography.labelLarge,
+                        style = if (options.size >= 5) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
                         color = if (selected) scheme.onPrimary else scheme.onSurface,
                         maxLines = 1,
                         softWrap = false,

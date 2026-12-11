@@ -199,7 +199,8 @@ private val table: Map<String, Array<ImageVector>> = mapOf(
 private fun ImageVector.inSet(set: IconSet): ImageVector {
     if (set == IconSet.Duotone) return this
     val variants = table[name.substringAfterLast('.')] ?: return this
-    return variants[set.ordinal]
+    // Solid — те же залитые значки, но без градиента (см. GradientIcon).
+    return variants[if (set == IconSet.Solid) 3 else set.ordinal]
 }
 
 /** Замена material3.Icon: учитывает выбранный набор значков. */

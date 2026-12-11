@@ -226,7 +226,7 @@ fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
             Spacer(Modifier.size(8.dp))
             val sets = IconSet.entries
             GlassSegmented(
-                listOf(stringResource(R.string.icons_duotone), stringResource(R.string.icons_rounded), stringResource(R.string.icons_outlined), stringResource(R.string.icons_filled)),
+                listOf(stringResource(R.string.icons_duotone), stringResource(R.string.icons_rounded), stringResource(R.string.icons_outlined), stringResource(R.string.icons_filled), stringResource(R.string.icons_solid)),
                 sets.indexOf(settings.iconSet),
                 { vm.setIconSet(sets[it]) },
             )
