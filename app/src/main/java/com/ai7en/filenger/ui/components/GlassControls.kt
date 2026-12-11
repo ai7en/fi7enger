@@ -408,7 +408,7 @@ fun GlassSegmented(options: List<String>, selectedIndex: Int, onSelect: (Int) ->
                 ) {
                     Text(
                         label,
-                        style = if (options.size >= 5) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
+                        style = if (options.size >= 4) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
                         color = if (selected) scheme.onPrimary else scheme.onSurface,
                         maxLines = 1,
                         softWrap = false,

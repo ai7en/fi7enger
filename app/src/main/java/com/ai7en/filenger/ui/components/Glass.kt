@@ -52,6 +52,7 @@ import com.ai7en.filenger.ui.theme.LocalGlassTint
 import com.ai7en.filenger.ui.theme.LocalSimpleGlass
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeProgressive
+import dev.chrisbanes.haze.HazeSourceRetention
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.HazeColorEffect
@@ -177,7 +178,7 @@ fun GlassCard(
         )
         // Liquid Glass на Haze 2: настоящее преломление фона, блики и хроматическая аберрация на краях.
         useBlur && hazeState != null && liquid -> m.hazeGlass(
-            input = HazeInput.Sources(state = hazeState),
+            input = HazeInput.Sources(state = hazeState, retention = HazeSourceRetention.ClearWhenUnavailable),
             // Прозрачное стекло без размытия: фон видно сквозь панель, на краях он преломляется.
             // Лёгкая тонировка нужна только для читаемости текста поверх списка.
             style = GlassStyle.clear.then {
@@ -297,7 +298,7 @@ private fun Modifier.glassBlur(
     noise: Float,
     progressive: HazeProgressive? = null,
 ): Modifier = hazeBlur(
-    input = HazeInput.Sources(state = state),
+    input = HazeInput.Sources(state = state, retention = HazeSourceRetention.ClearWhenUnavailable),
     style = HazeBlurStyle {
         backgroundColor(background)
         colorEffects(listOf(HazeColorEffect.tint(tint)))
