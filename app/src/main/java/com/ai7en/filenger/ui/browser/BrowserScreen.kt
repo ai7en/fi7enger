@@ -187,6 +187,23 @@ private fun kindTint(file: VFile): Color = when (file.kind()) {
     FileKind.Other -> Color(0xFF9AA8C0)
 }
 
+/** Всё, что строка выводит из самого файла, считается один раз на файл, а не при каждой перерисовке при прокрутке. */
+@androidx.compose.runtime.Immutable
+private class RowInfo(val kind: FileKind, val icon: ImageVector, val tint: Color, val ext: String, val meta: String)
+
+private val rowDateFormat: DateFormat by lazy { DateFormat.getDateInstance(DateFormat.MEDIUM) }
+
+private fun rowInfo(file: VFile) = RowInfo(
+    kind = file.kind(),
+    icon = iconFor(file),
+    tint = kindTint(file),
+    ext = file.extension().uppercase(),
+    meta = buildString {
+        if (!file.isDir) append(formatSize(file.size)).append(" · ")
+        if (file.modified > 0) append(rowDateFormat.format(Date(file.modified)))
+    },
+)
+
 private fun iconFor(file: VFile): ImageVector = when (file.kind()) {
     FileKind.Folder -> Icons.TwoTone.Folder
     FileKind.Text -> if (file.extension() in CodeExt) Icons.TwoTone.Code else Icons.TwoTone.Description
@@ -405,7 +422,7 @@ fun BrowserScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = listTop, bottom = 180.dp),
             ) {
-                gridItems(state.items, key = { it.path }) { file ->
+                gridItems(state.items, key = { it.path }, contentType = { if (it.isDir) 0 else 1 }) { file ->
                     GridTile(
                         file = file,
                         showThumbnail = state.isLocal,
@@ -423,7 +440,7 @@ fun BrowserScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = listTop, bottom = 180.dp),
             ) {
-                items(state.items, key = { it.path }) { file ->
+                items(state.items, key = { it.path }, contentType = { if (it.isDir) 0 else 1 }) { file ->
                     FileRow(
                         modifier = Modifier.animateItem(),
                         file = file,
@@ -765,7 +782,8 @@ private fun GridTile(
     onLongClick: () -> Unit,
     onMore: () -> Unit,
 ) {
-    val kind = file.kind()
+    val info = remember(file) { rowInfo(file) }
+    val kind = info.kind
     GlassCard(
         Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
@@ -785,7 +803,7 @@ private fun GridTile(
                         modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)),
                     )
                 } else {
-                    GlassIconTile(iconFor(file), kindTint(file), size = 56.dp)
+                    GlassIconTile(info.icon, info.tint, size = 56.dp)
                 }
                 if (tag != null) TagDot(tag, Modifier.align(Alignment.TopStart).padding(4.dp), size = 14)
                 if (selected) {
@@ -825,7 +843,8 @@ private fun FileRow(
     onLongClick: () -> Unit,
     onMore: () -> Unit,
 ) {
-    val kind = file.kind()
+    val info = remember(file) { rowInfo(file) }
+    val kind = info.kind
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     // Длинное имя медленно бежит, пока строку удерживают пальцем и пока она выбрана.
@@ -849,7 +868,7 @@ private fun FileRow(
                     modifier = Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)),
                 )
             } else {
-                GlassIconTile(iconFor(file), kindTint(file))
+                GlassIconTile(info.icon, info.tint)
             }
             Spacer(Modifier.size(10.dp))
             Column(Modifier.weight(1f)) {
@@ -859,10 +878,7 @@ private fun FileRow(
                     maxLines = 1,
                     overflow = if (scrolling) TextOverflow.Clip else TextOverflow.Ellipsis,
                 )
-                val meta = buildString {
-                    if (!file.isDir) append(formatSize(file.size)).append(" · ")
-                    if (file.modified > 0) append(DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(file.modified)))
-                }
+                val meta = info.meta
                 if (meta.isNotEmpty()) Text(
                     meta,
                     style = MaterialTheme.typography.bodySmall,
@@ -873,9 +889,9 @@ private fun FileRow(
                 TagDot(tag)
                 Spacer(Modifier.size(6.dp))
             }
-            val ext = file.extension().uppercase()
+            val ext = info.ext
             if (!file.isDir && ext.isNotEmpty() && ext.length <= 5) {
-                ExtBadge(ext, kindTint(file))
+                ExtBadge(ext, info.tint)
                 Spacer(Modifier.size(4.dp))
             }
             if (selected) {
