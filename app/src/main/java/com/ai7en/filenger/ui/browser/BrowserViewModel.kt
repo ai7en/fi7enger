@@ -118,7 +118,7 @@ class BrowserViewModel @Inject constructor(
     private val journal: OperationJournal,
     private val converterRegistry: com.ai7en.filenger.core.convert.ConverterRegistry,
     private val chdConverter: ChdToImageConverter,
-    tasks: TaskManager,
+    private val tasks: TaskManager,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
 
