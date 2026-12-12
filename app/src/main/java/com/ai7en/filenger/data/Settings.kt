@@ -21,7 +21,10 @@ import javax.inject.Singleton
 
 enum class ThemeMode { System, Light, Dark, Schedule }
 
-enum class PaletteId { Aurora, Sunset, Mint, Rose, Mono, Dynamic }
+enum class PaletteId { Aurora, Sunset, Mint, Rose, Mono, Dynamic, Custom }
+
+/** Своя гамма, созданная по картинке: четыре цвета (ARGB). */
+data class CustomPalette(val id: String, val name: String, val colors: List<Int>)
 
 enum class DesignStyle { SoftGlass, LiquidGlass, SoftClay }
 
@@ -59,6 +62,8 @@ data class AppSettings(
     val gridView: Boolean = false,
     /** Папки, закрытые биометрией внутри приложения (файлы не шифруются). */
     val protectedDirs: Set<String> = emptySet(),
+    val customPalettes: List<CustomPalette> = emptyList(),
+    val customPaletteId: String = "",
 )
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
@@ -92,6 +97,8 @@ class SettingsRepository @Inject constructor(
         val recent = stringPreferencesKey("recent")
         val gridView = booleanPreferencesKey("grid_view")
         val protectedDirs = stringSetPreferencesKey("protected_dirs")
+        val customPalettes = stringSetPreferencesKey("custom_palettes")
+        val customPaletteId = stringPreferencesKey("custom_palette_id")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
@@ -121,6 +128,13 @@ class SettingsRepository @Inject constructor(
             recent = (p[Keys.recent] ?: "").split('\n').filter { it.isNotEmpty() },
             gridView = p[Keys.gridView] ?: false,
             protectedDirs = p[Keys.protectedDirs] ?: emptySet(),
+            customPalettes = (p[Keys.customPalettes] ?: emptySet()).mapNotNull { e ->
+                val parts = e.split('|')
+                if (parts.size != 3) return@mapNotNull null
+                val cols = parts[2].split(',').mapNotNull { it.toLongOrNull(16)?.toInt() }
+                if (cols.size < 4) null else CustomPalette(parts[0], parts[1], cols)
+            }.sortedBy { it.id },
+            customPaletteId = p[Keys.customPaletteId] ?: "",
         )
     }
 
@@ -216,6 +230,32 @@ class SettingsRepository @Inject constructor(
         context.dataStore.edit {
             val cur = it[Keys.protectedDirs] ?: emptySet()
             it[Keys.protectedDirs] = if (on) cur + path else cur - path
+        }
+    }
+
+    suspend fun saveCustomPalette(p: CustomPalette) {
+        context.dataStore.edit {
+            val entry = p.id + "|" + p.name.replace('|', ' ') + "|" + p.colors.joinToString(",") { c -> (c.toLong() and 0xFFFFFFFFL).toString(16) }
+            it[Keys.customPalettes] = (it[Keys.customPalettes] ?: emptySet()) + entry
+            it[Keys.palette] = PaletteId.Custom.name
+            it[Keys.customPaletteId] = p.id
+        }
+    }
+
+    suspend fun selectCustomPalette(id: String) {
+        context.dataStore.edit {
+            it[Keys.palette] = PaletteId.Custom.name
+            it[Keys.customPaletteId] = id
+        }
+    }
+
+    suspend fun deleteCustomPalette(id: String) {
+        context.dataStore.edit {
+            it[Keys.customPalettes] = (it[Keys.customPalettes] ?: emptySet()).filterNot { e -> e.substringBefore('|') == id }.toSet()
+            if (it[Keys.customPaletteId] == id) {
+                it[Keys.customPaletteId] = ""
+                if (it[Keys.palette] == PaletteId.Custom.name) it[Keys.palette] = PaletteId.Aurora.name
+            }
         }
     }
 

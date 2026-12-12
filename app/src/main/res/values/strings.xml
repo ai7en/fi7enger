@@ -279,4 +279,12 @@
     <string name="menu_pinned">Закреплённые</string>
     <string name="pinned_empty">Закрепите папку через меню «⋮» у папки, и она появится здесь</string>
     <string name="file_exists">«%1$s» уже существует</string>
+    <string name="palette_custom">Своя</string>
+    <string name="custom_title">Тема из картинки</string>
+    <string name="custom_name">Название</string>
+    <string name="custom_slots">Цвета темы (нажмите, чтобы выбрать)</string>
+    <string name="custom_found">Найдено на картинке</string>
+    <string name="custom_error">Не удалось прочитать картинку</string>
+    <string name="custom_delete_confirm">Удалить тему «%1$s»?</string>
+    <string name="custom_from_image">Из картинки</string>
 </resources>

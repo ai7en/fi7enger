@@ -83,6 +83,23 @@ class SettingsViewModel @Inject constructor(
 
     fun setTheme(mode: ThemeMode) { viewModelScope.launch { repo.setTheme(mode) } }
 
+    fun saveCustomPalette(name: String, colors: List<Int>) {
+        val id = java.lang.Long.toString(System.currentTimeMillis(), 36)
+        viewModelScope.launch { repo.saveCustomPalette(com.ai7en.filenger.data.CustomPalette(id, name.trim().ifEmpty { "Тема" }.take(24), colors)) }
+    }
+
+    fun selectCustomPalette(id: String) { viewModelScope.launch { repo.selectCustomPalette(id) } }
+
+    fun deleteCustomPalette(id: String) { viewModelScope.launch { repo.deleteCustomPalette(id) } }
+
+    /** Читает картинку и возвращает найденные цвета (самые массовые первыми). */
+    suspend fun extractColors(uri: android.net.Uri): Result<List<Int>> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+        runCatching {
+            val bmp = com.ai7en.filenger.ui.theme.ImagePalette.decode(context, uri)
+            try { com.ai7en.filenger.ui.theme.ImagePalette.extract(bmp, 8) } finally { bmp.recycle() }
+        }
+    }
+
     fun setPalette(palette: PaletteId) { viewModelScope.launch { repo.setPalette(palette) } }
 
     fun setUseTrash(value: Boolean) { viewModelScope.launch { repo.setUseTrash(value) } }

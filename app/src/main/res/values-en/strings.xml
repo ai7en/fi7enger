@@ -279,4 +279,12 @@
     <string name="menu_pinned">Pinned</string>
     <string name="pinned_empty">Pin a folder from its menu and it will show up here</string>
     <string name="file_exists">"%1$s" already exists</string>
+    <string name="palette_custom">Custom</string>
+    <string name="custom_title">Theme from image</string>
+    <string name="custom_name">Name</string>
+    <string name="custom_slots">Theme colors (tap to select)</string>
+    <string name="custom_found">Found in the image</string>
+    <string name="custom_error">Could not read the image</string>
+    <string name="custom_delete_confirm">Delete theme "%1$s"?</string>
+    <string name="custom_from_image">From image</string>
 </resources>

@@ -47,6 +47,9 @@ import com.ai7en.filenger.data.PaletteId
 import com.ai7en.filenger.data.ThemeMode
 import androidx.compose.material.icons.twotone.MoreVert
 import androidx.compose.material.icons.twotone.Add
+import androidx.compose.material.icons.twotone.Close
+import kotlinx.coroutines.launch
+import com.ai7en.filenger.ui.components.Icon
 import androidx.compose.material.icons.twotone.Remove
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Slider
@@ -83,6 +86,7 @@ private fun paletteLabel(id: PaletteId): Int = when (id) {
     PaletteId.Rose -> R.string.palette_rose
     PaletteId.Mono -> R.string.palette_mono
     PaletteId.Dynamic -> R.string.palette_dynamic
+    PaletteId.Custom -> R.string.palette_custom
 }
 
 @Composable
@@ -141,6 +145,31 @@ fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
     val ctx = LocalContext.current
     val settings by vm.settings.collectAsStateWithLifecycle()
     val dynamicAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var found by remember { mutableStateOf<List<Int>?>(null) }
+    var deleteTarget by remember { mutableStateOf<com.ai7en.filenger.data.CustomPalette?>(null) }
+    val imagePicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.GetContent(),
+    ) { uri ->
+        if (uri != null) scope.launch {
+            vm.extractColors(uri)
+                .onSuccess { found = it }
+                .onFailure { android.widget.Toast.makeText(ctx, R.string.custom_error, android.widget.Toast.LENGTH_LONG).show() }
+        }
+    }
+    found?.let { list -> CustomPaletteDialog(list, onSave = vm::saveCustomPalette, onDismiss = { found = null }) }
+    deleteTarget?.let { cp ->
+        com.ai7en.filenger.ui.components.GlassAlertDialog(
+            onDismissRequest = { deleteTarget = null },
+            text = { Text(stringResource(R.string.custom_delete_confirm, cp.name)) },
+            confirmButton = {
+                com.ai7en.filenger.ui.components.GlassButton({ vm.deleteCustomPalette(cp.id); deleteTarget = null }) { Text(stringResource(R.string.action_delete)) }
+            },
+            dismissButton = {
+                com.ai7en.filenger.ui.components.GlassTextButton({ deleteTarget = null }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
+    }
 
     Column(
         Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
@@ -220,7 +249,7 @@ fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
             Spacer(Modifier.size(12.dp))
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 PaletteId.entries
-                    .filter { it != PaletteId.Dynamic || dynamicAvailable }
+                    .filter { it != PaletteId.Custom && (it != PaletteId.Dynamic || dynamicAvailable) }
                     .forEach { id ->
                         PaletteSwatch(
                             id = id,
@@ -228,6 +257,11 @@ fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
                             onClick = { vm.setPalette(id) },
                         )
                     }
+                settings.customPalettes.forEach { cp ->
+                    val isSel = settings.palette == PaletteId.Custom && settings.customPaletteId == cp.id
+                    CustomSwatch(cp, isSel, { vm.selectCustomPalette(cp.id) }, { deleteTarget = cp })
+                }
+                AddSwatch { imagePicker.launch("image/*") }
             }
         }
 
@@ -401,5 +435,53 @@ private fun PaletteSwatch(id: PaletteId, selected: Boolean, onClick: () -> Unit)
         )
         Spacer(Modifier.size(6.dp))
         Text(stringResource(paletteLabel(id)), style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+@Composable
+private fun CustomSwatch(cp: com.ai7en.filenger.data.CustomPalette, selected: Boolean, onClick: () -> Unit, onDelete: () -> Unit) {
+    val colors = cp.colors.take(3).map { Color(it) }.let { it + it.first() }
+    Box {
+        Column(
+            Modifier.clip(MaterialTheme.shapes.medium).clickable(onClick = onClick).padding(4.dp).widthIn(max = 72.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                Modifier
+                    .size(56.dp)
+                    .clip(CircleShape)
+                    .background(Brush.sweepGradient(colors))
+                    .border(
+                        width = if (selected) 3.dp else 1.dp,
+                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                        shape = CircleShape,
+                    ),
+            )
+            Spacer(Modifier.size(6.dp))
+            Text(cp.name, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }
+        Box(
+            Modifier.align(Alignment.TopEnd).size(40.dp).clip(CircleShape).clickable(onClick = onDelete),
+            contentAlignment = Alignment.TopEnd,
+        ) {
+            Box(Modifier.size(22.dp).clip(CircleShape).background(MaterialTheme.colorScheme.errorContainer), contentAlignment = Alignment.Center) {
+                Icon(Icons.TwoTone.Close, stringResource(R.string.action_delete), Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onErrorContainer)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddSwatch(onClick: () -> Unit) {
+    Column(
+        Modifier.clip(MaterialTheme.shapes.medium).clickable(onClick = onClick).padding(4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier.size(56.dp).clip(CircleShape).border(1.5.dp, MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.TwoTone.Add, null) }
+        Spacer(Modifier.size(6.dp))
+        Text(stringResource(R.string.custom_from_image), style = MaterialTheme.typography.labelMedium)
     }
 }

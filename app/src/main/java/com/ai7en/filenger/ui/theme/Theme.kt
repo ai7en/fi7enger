@@ -168,7 +168,10 @@ fun FilengerTheme(settings: AppSettings, content: @Composable () -> Unit) {
         scheme = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         blobs = listOf(scheme.primary, scheme.tertiary, scheme.secondary)
     } else {
-        val spec = Palettes.spec(settings.palette)
+        val spec = if (settings.palette == PaletteId.Custom) {
+            settings.customPalettes.firstOrNull { it.id == settings.customPaletteId }?.let { paletteFromColors(it.colors) }
+                ?: Palettes.spec(PaletteId.Aurora)
+        } else Palettes.spec(settings.palette)
         scheme = schemeFor(dark, spec)
         blobs = if (dark) spec.blobsDark else spec.blobsLight
     }

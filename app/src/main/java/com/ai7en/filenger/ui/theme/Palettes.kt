@@ -54,7 +54,7 @@ object Palettes {
 
     /** Для [PaletteId.Dynamic] возвращает Aurora — реальные цвета берутся из Material You в теме. */
     fun spec(id: PaletteId): PaletteSpec = when (id) {
-        PaletteId.Aurora, PaletteId.Dynamic -> Aurora
+        PaletteId.Aurora, PaletteId.Dynamic, PaletteId.Custom -> Aurora
         PaletteId.Sunset -> Sunset
         PaletteId.Mint -> Mint
         PaletteId.Rose -> Rose
