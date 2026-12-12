@@ -366,6 +366,11 @@ class BrowserViewModel @Inject constructor(
         journal.record(context.getString(R.string.journal_mkdir), listOf(OperationJournal.Step.Mkdir(active.fs, path)))
     }
 
+    fun createFile(name: String) = runOp {
+        if (_state.value.items.any { it.name == name }) throw java.io.IOException(context.getString(R.string.file_exists, name))
+        active.fs.create(joinPath(_state.value.path, name)).close()
+    }
+
     fun delete(files: List<VFile>) = runOp {
         val toTrash = settings.useTrash && active.fs.isLocal && !active.fs.isReadOnly
         val steps = mutableListOf<OperationJournal.Step>()

@@ -274,4 +274,9 @@
     <string name="protect_prompt">Confirm access to the protected folder</string>
     <string name="action_share">Share</string>
     <string name="share_chooser">Share via</string>
+    <string name="action_new">New</string>
+    <string name="action_new_file">New file</string>
+    <string name="menu_pinned">Pinned</string>
+    <string name="pinned_empty">Pin a folder from its menu and it will show up here</string>
+    <string name="file_exists">"%1$s" already exists</string>
 </resources>

@@ -52,6 +52,7 @@ import androidx.compose.material.icons.twotone.Schedule
 import androidx.compose.material.icons.twotone.Category
 import androidx.compose.material.icons.twotone.SortByAlpha
 import androidx.compose.material.icons.twotone.Share
+import androidx.compose.material.icons.twotone.NoteAdd
 import com.ai7en.filenger.ui.components.GlassMenuItem
 import com.ai7en.filenger.ui.components.GlassMenuDivider
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -225,6 +226,7 @@ fun BrowserScreen(
     val scope = rememberCoroutineScope()
     var hasAccess by remember { mutableStateOf(hasStorageAccess(ctx)) }
     var showNewFolder by remember { mutableStateOf(false) }
+    var showNewFile by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<VFile?>(null) }
     var deleteTargets by remember { mutableStateOf<List<VFile>?>(null) }
     var optionsTarget by remember { mutableStateOf<VFile?>(null) }
@@ -323,6 +325,8 @@ fun BrowserScreen(
 
     Box(Modifier.fillMaxSize()) {
         val listTop = topBarHeight + 8.dp
+        // Своё дерево на каждую папку: старый список не остаётся поверх нового при входе и выходе.
+        androidx.compose.runtime.key(state.path) {
         when {
             needsPermission -> PermissionCard(Modifier.padding(top = listTop).padding(horizontal = 16.dp)) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -384,6 +388,7 @@ fun BrowserScreen(
                 }
             }
         }
+        }
 
         // Шапка и вкладки лежат поверх списка: он прокручивается под размытым стеклом.
         StatusBarGlass(topBarHeight, Modifier.align(Alignment.TopCenter))
@@ -395,22 +400,16 @@ fun BrowserScreen(
                 .padding(horizontal = 16.dp),
         ) {
             Spacer(Modifier.size(8.dp))
-            HeaderCard(state, vm::up, vm::refresh, vm::setSort, vm::toggleFoldersFirst, { showSearch = true }, { showAnalyze = true }, { showRecent = true }, vm::toggleGrid, { showCompare = true }, { showJournal = true })
+            HeaderCard(state, vm::up, vm::refresh, vm::setSort, vm::toggleFoldersFirst, { showSearch = true }, { showAnalyze = true }, { showRecent = true }, vm::toggleGrid, { showCompare = true }, { showJournal = true }, { p -> guarded(p) { vm.goTo(p) } }, vm::togglePin)
             Spacer(Modifier.size(8.dp))
             TabStrip(tabs, vm::selectTab, vm::closeTab, vm::newTab)
             val usedTags = state.tags.values.toSet().sorted()
-            if ((state.pinned.isNotEmpty() || usedTags.isNotEmpty()) && state.isLocal) {
+            if (usedTags.isNotEmpty() && state.isLocal) {
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (state.pinned.isNotEmpty()) {
-                        Icon(Icons.TwoTone.PushPin, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
-                        state.pinned.forEach { p ->
-                            GlassChip(state.path == p, { guarded(p) { vm.goTo(p) } }, p.substringAfterLast('/').ifEmpty { p })
-                        }
-                    }
                     usedTags.forEach { c ->
                         val on = state.tagFilter == c
                         Box(
@@ -473,12 +472,19 @@ fun BrowserScreen(
                             }
                         }
                     }
-                    GlassCard(
-                        shape = CircleShape,
-                        strong = true,
-                        onClick = { showNewFolder = true },
-                        contentPadding = 14.dp,
-                    ) { Icon(Icons.TwoTone.CreateNewFolder, stringResource(R.string.action_new_folder)) }
+                    var addMenu by remember { mutableStateOf(false) }
+                    Box {
+                        GlassCard(
+                            shape = CircleShape,
+                            strong = true,
+                            onClick = { addMenu = true },
+                            contentPadding = 14.dp,
+                        ) { Icon(Icons.TwoTone.Add, stringResource(R.string.action_new)) }
+                        GlassDropdownMenu(expanded = addMenu, onDismissRequest = { addMenu = false }) {
+                            GlassMenuItem(stringResource(R.string.action_new_folder), { addMenu = false; showNewFolder = true }, Icons.TwoTone.CreateNewFolder)
+                            if (!state.readOnly) GlassMenuItem(stringResource(R.string.action_new_file), { addMenu = false; showNewFile = true }, Icons.TwoTone.NoteAdd)
+                        }
+                    }
                 }
             }
         }
@@ -486,6 +492,12 @@ fun BrowserScreen(
         if (state.loading) CircularProgressIndicator(Modifier.align(Alignment.Center))
     }
 
+    if (showNewFile) NameDialog(
+        title = stringResource(R.string.action_new_file),
+        initial = "",
+        onDismiss = { showNewFile = false },
+        onConfirm = { vm.createFile(it); showNewFile = false },
+    )
     if (showNewFolder) NameDialog(
         title = stringResource(R.string.action_new_folder),
         initial = "",
@@ -593,8 +605,11 @@ private fun HeaderCard(
     onGrid: () -> Unit,
     onCompare: () -> Unit,
     onJournal: () -> Unit,
+    onPinnedGo: (String) -> Unit,
+    onUnpin: (String) -> Unit,
 ) {
-    var menu by remember { mutableStateOf(false) }
+    var menu
+    var pinMenu by remember { mutableStateOf(false) } by remember { mutableStateOf(false) }
     GlassCard(Modifier.fillMaxWidth(), strong = true, contentPadding = 8.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             GlassIconButton(onUp, Icons.TwoTone.ArrowUpward, stringResource(R.string.action_up), enabled = !state.atRoot || state.nested)
@@ -652,10 +667,37 @@ private fun HeaderCard(
                     GlassMenuItem(stringResource(R.string.menu_journal), { menu = false; onJournal() }, Icons.TwoTone.Restore)
                     GlassMenuItem(stringResource(R.string.menu_compare), { menu = false; onCompare() }, Icons.TwoTone.SwapHoriz)
                     GlassMenuItem(stringResource(R.string.menu_analyze), { menu = false; onAnalyze() }, Icons.TwoTone.DonutLarge)
+                    GlassMenuDivider()
+                    GlassMenuItem(stringResource(R.string.action_refresh), { menu = false; onRefresh() }, Icons.TwoTone.Refresh)
                 }
             }
             Spacer(Modifier.size(4.dp))
-            GlassIconButton(onRefresh, Icons.TwoTone.Refresh, stringResource(R.string.action_refresh))
+            Box {
+                GlassIconButton({ pinMenu = true }, Icons.TwoTone.PushPin, stringResource(R.string.menu_pinned), enabled = state.isLocal)
+                GlassDropdownMenu(expanded = pinMenu, onDismissRequest = { pinMenu = false }) {
+                    if (state.pinned.isEmpty()) {
+                        Text(
+                            stringResource(R.string.pinned_empty),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.widthIn(max = 260.dp).padding(horizontal = 18.dp, vertical = 14.dp),
+                        )
+                    }
+                    state.pinned.forEach { p ->
+                        GlassMenuItem(
+                            text = p.substringAfterLast('/').ifEmpty { p },
+                            icon = Icons.TwoTone.Folder,
+                            selected = state.path == p,
+                            onClick = { pinMenu = false; onPinnedGo(p) },
+                            trailing = {
+                                Box(
+                                    Modifier.size(40.dp).clip(CircleShape).clickable { onUnpin(p) },
+                                    contentAlignment = Alignment.Center,
+                                ) { Icon(Icons.TwoTone.Close, stringResource(R.string.action_unpin), Modifier.size(18.dp)) }
+                            },
+                        )
+                    }
+                }
+            }
         }
     }
 }

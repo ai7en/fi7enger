@@ -274,4 +274,9 @@
     <string name="protect_prompt">Подтвердите доступ к защищённой папке</string>
     <string name="action_share">Поделиться</string>
     <string name="share_chooser">Поделиться через</string>
+    <string name="action_new">Создать</string>
+    <string name="action_new_file">Новый файл</string>
+    <string name="menu_pinned">Закреплённые</string>
+    <string name="pinned_empty">Закрепите папку через меню «⋮» у папки, и она появится здесь</string>
+    <string name="file_exists">«%1$s» уже существует</string>
 </resources>
