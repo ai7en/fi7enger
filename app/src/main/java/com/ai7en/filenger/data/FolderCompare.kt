@@ -58,47 +58,61 @@ class FolderCompare @Inject constructor(
         return DiffResult(out, same, truncated)
     }
 
-    /** Копирует «только слева» и «отличается» слева направо. Лишнее справа не удаляется. */
+    /** Копирует «только слева» и «отличается» слева направо в фоновой задаче. Лишнее справа не удаляется. */
     fun sync(lfs: VFileSystem, rfs: VFileSystem, rpath: String, entries: List<DiffEntry>) {
-        val todo = entries.filter { it.kind != DiffKind.OnlyRight && it.left != null }
-        if (todo.isEmpty()) return
+        if (entries.none { it.kind != DiffKind.OnlyRight && it.left != null }) return
         tasks.submit(context.getString(R.string.task_sync)) {
-            val ctx = currentCoroutineContext()
-            var done = 0
+            copyDiffs(lfs, rfs, rpath, entries, { detail(it) }, { progress(it) })
+        }
+    }
 
-            suspend fun copyFile(f: VFile, target: String) {
-                detail(f.name)
-                lfs.open(f.path).use { i ->
-                    rfs.create(target).use { o ->
-                        val buf = ByteArray(64 * 1024)
-                        while (true) {
-                            ctx.ensureActive()
-                            val n = i.read(buf)
-                            if (n < 0) break
-                            o.write(buf, 0, n)
-                        }
+    /** Само копирование; возвращает число скопированных элементов верхнего уровня. Используется и фоновой синхронизацией. */
+    suspend fun copyDiffs(
+        lfs: VFileSystem,
+        rfs: VFileSystem,
+        rpath: String,
+        entries: List<DiffEntry>,
+        onDetail: (String) -> Unit,
+        onProgress: (Float) -> Unit,
+    ): Int {
+        val todo = entries.filter { it.kind != DiffKind.OnlyRight && it.left != null }
+        if (todo.isEmpty()) return 0
+        val ctx = currentCoroutineContext()
+        var done = 0
+
+        suspend fun copyFile(f: VFile, target: String) {
+            onDetail(f.name)
+            lfs.open(f.path).use { i ->
+                rfs.create(target).use { o ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        ctx.ensureActive()
+                        val n = i.read(buf)
+                        if (n < 0) break
+                        o.write(buf, 0, n)
                     }
                 }
             }
-
-            suspend fun copyTree(f: VFile, target: String) {
-                ctx.ensureActive()
-                if (f.isDir) {
-                    rfs.mkdir(target)
-                    for (c in lfs.list(f.path)) copyTree(c, joinPath(target, c.name))
-                } else copyFile(f, target)
-            }
-
-            for (e in todo) {
-                val f = e.left!!
-                val target = joinPath(rpath, e.rel)
-                val old = e.right
-                // Файл поверх файла просто перезаписывается; удаляем только при смене типа (папка ↔ файл).
-                if (old != null && old.isDir != f.isDir) rfs.delete(old)
-                copyTree(f, target)
-                done++
-                progress(done.toFloat() / todo.size)
-            }
         }
+
+        suspend fun copyTree(f: VFile, target: String) {
+            ctx.ensureActive()
+            if (f.isDir) {
+                rfs.mkdir(target)
+                for (c in lfs.list(f.path)) copyTree(c, joinPath(target, c.name))
+            } else copyFile(f, target)
+        }
+
+        for (e in todo) {
+            val f = e.left!!
+            val target = joinPath(rpath, e.rel)
+            val old = e.right
+            // Файл поверх файла просто перезаписывается; удаляем только при смене типа (папка ↔ файл).
+            if (old != null && old.isDir != f.isDir) rfs.delete(old)
+            copyTree(f, target)
+            done++
+            onProgress(done.toFloat() / todo.size)
+        }
+        return done
     }
 }

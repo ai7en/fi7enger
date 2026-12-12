@@ -8,7 +8,13 @@ import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
+import androidx.glance.action.ActionParameters
+import androidx.glance.action.actionParametersOf
 import androidx.glance.action.actionStartActivity
+import androidx.glance.layout.Row
+import androidx.glance.layout.width
+import kotlinx.coroutines.flow.first
+import dagger.hilt.android.EntryPointAccessors
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
@@ -36,6 +42,10 @@ class StorageWidget : GlanceAppWidget() {
         val stat = runCatching { StatFs(Environment.getExternalStorageDirectory().path) }.getOrNull()
         val total = stat?.let { it.blockSizeLong * it.blockCountLong } ?: 0L
         val free = stat?.let { it.blockSizeLong * it.availableBlocksLong } ?: 0L
+        val pinned = runCatching {
+            EntryPointAccessors.fromApplication(context, com.ai7en.filenger.di.AppEntryPoint::class.java)
+                .settings().settings.first().pinned.sorted().take(4)
+        }.getOrDefault(emptyList())
         provideContent {
             GlanceTheme {
                 Column(
@@ -64,11 +74,33 @@ class StorageWidget : GlanceAppWidget() {
                             backgroundColor = GlanceTheme.colors.secondaryContainer,
                         )
                     }
+                    if (pinned.isNotEmpty()) {
+                        Spacer(GlanceModifier.height(12.dp))
+                        pinned.forEach { path ->
+                            Row(
+                                GlanceModifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 3.dp)
+                                    .background(GlanceTheme.colors.secondaryContainer)
+                                    .cornerRadius(14.dp)
+                                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                                    .clickable(actionStartActivity<MainActivity>(actionParametersOf(OpenPathKey to path))),
+                            ) {
+                                Text(
+                                    path.trimEnd('/').substringAfterLast('/').ifEmpty { path },
+                                    maxLines = 1,
+                                    style = TextStyle(color = GlanceTheme.colors.onSecondaryContainer, fontSize = 13.sp),
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
     }
 }
+
+private val OpenPathKey = ActionParameters.Key<String>("open_path")
 
 class StorageWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = StorageWidget()

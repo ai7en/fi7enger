@@ -28,15 +28,22 @@ import dagger.hilt.android.AndroidEntryPoint
 class MainActivity : FragmentActivity() {
     private val settingsViewModel: SettingsViewModel by viewModels()
     private var pendingRoute by mutableStateOf<String?>(null)
+    @javax.inject.Inject lateinit var openRequests: com.ai7en.filenger.data.OpenRequests
+
+    private fun handleOpen(i: Intent?) {
+        i?.getStringExtra("open_path")?.let { openRequests.post(it); pendingRoute = "browser"; i.removeExtra("open_path") }
+    }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         pendingRoute = intent.getStringExtra("route")
+        handleOpen(intent)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         pendingRoute = intent?.getStringExtra("route")
+        handleOpen(intent)
         setContent {
             val settings by settingsViewModel.settings.collectAsStateWithLifecycle()
             val dark = resolveDark(settings)

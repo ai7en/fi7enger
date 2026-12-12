@@ -119,8 +119,11 @@ class BrowserViewModel @Inject constructor(
     private val converterRegistry: com.ai7en.filenger.core.convert.ConverterRegistry,
     private val chdConverter: ChdToImageConverter,
     private val tasks: TaskManager,
+    private val openRequests: com.ai7en.filenger.data.OpenRequests,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
+    val openRequest = openRequests.request
+    fun consumeOpenRequest() = openRequests.consume()
 
     private val _state = MutableStateFlow(BrowserState())
     val state: StateFlow<BrowserState> = _state.asStateFlow()

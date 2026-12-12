@@ -1,5 +1,7 @@
 package com.ai7en.filenger.data
 
+import androidx.glance.appwidget.updateAll
+
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -22,6 +24,19 @@ import javax.inject.Singleton
 enum class ThemeMode { System, Light, Dark, Schedule }
 
 enum class PaletteId { Aurora, Sunset, Mint, Rose, Mono, Dynamic, Custom }
+
+/** Задание автосинхронизации: локальная папка → папка на сохранённом FTP/SMB-подключении. */
+data class SyncJob(
+    val id: String,
+    val name: String,
+    val localPath: String,
+    val connectionId: Long,
+    val remotePath: String,
+    val hours: Int,
+    val wifiOnly: Boolean,
+    val lastRun: Long = 0,
+    val lastResult: String = "",
+)
 
 /** Своя гамма, созданная по картинке: четыре цвета (ARGB). */
 data class CustomPalette(val id: String, val name: String, val colors: List<Int>)
@@ -68,6 +83,7 @@ data class AppSettings(
     val protectedDirs: Set<String> = emptySet(),
     val customPalettes: List<CustomPalette> = emptyList(),
     val customPaletteId: String = "",
+    val syncJobs: List<SyncJob> = emptyList(),
 )
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
@@ -105,6 +121,7 @@ class SettingsRepository @Inject constructor(
         val protectedDirs = stringSetPreferencesKey("protected_dirs")
         val customPalettes = stringSetPreferencesKey("custom_palettes")
         val customPaletteId = stringPreferencesKey("custom_palette_id")
+        val syncJobs = stringSetPreferencesKey("sync_jobs")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
@@ -143,6 +160,13 @@ class SettingsRepository @Inject constructor(
                 if (cols.size < 4) null else CustomPalette(parts[0], parts[1], cols)
             }.sortedBy { it.id },
             customPaletteId = p[Keys.customPaletteId] ?: "",
+            syncJobs = (p[Keys.syncJobs] ?: emptySet()).mapNotNull { e ->
+                val f = e.split('\u001F')
+                if (f.size < 9) null else SyncJob(
+                    f[0], f[1], f[2], f[3].toLongOrNull() ?: return@mapNotNull null, f[4],
+                    f[5].toIntOrNull() ?: 24, f[6] == "1", f[7].toLongOrNull() ?: 0, f[8],
+                )
+            }.sortedBy { it.id },
         )
     }
 
@@ -221,6 +245,7 @@ class SettingsRepository @Inject constructor(
             val current = it[Keys.pinned] ?: emptySet()
             it[Keys.pinned] = if (path in current) current - path else current + path
         }
+        runCatching { com.ai7en.filenger.widget.StorageWidget().updateAll(context) }
     }
 
     /** Назначить цвет метки (null — снять). */
@@ -246,6 +271,22 @@ class SettingsRepository @Inject constructor(
         context.dataStore.edit {
             val cur = it[Keys.protectedDirs] ?: emptySet()
             it[Keys.protectedDirs] = if (on) cur + path else cur - path
+        }
+    }
+
+    private fun encode(j: SyncJob) = listOf(j.id, j.name, j.localPath, j.connectionId, j.remotePath, j.hours, if (j.wifiOnly) "1" else "0", j.lastRun, j.lastResult)
+        .joinToString("\u001F") { it.toString().replace('\u001F', ' ') }
+
+    suspend fun saveSyncJob(job: SyncJob) {
+        context.dataStore.edit {
+            val rest = (it[Keys.syncJobs] ?: emptySet()).filterNot { e -> e.substringBefore('\u001F') == job.id }
+            it[Keys.syncJobs] = (rest + encode(job)).toSet()
+        }
+    }
+
+    suspend fun deleteSyncJob(id: String) {
+        context.dataStore.edit {
+            it[Keys.syncJobs] = (it[Keys.syncJobs] ?: emptySet()).filterNot { e -> e.substringBefore('\u001F') == id }.toSet()
         }
     }
 

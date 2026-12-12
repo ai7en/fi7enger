@@ -272,6 +272,10 @@ fun BrowserScreen(
         if (vm.needsUnlock(path)) authenticate(ctx, ctx.getString(R.string.protect_prompt)) { vm.unlock(path); go() } else go()
     }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.relock() }
+    val openReq by vm.openRequest.collectAsStateWithLifecycle()
+    LaunchedEffect(openReq) {
+        openReq?.let { p -> vm.consumeOpenRequest(); guarded(p) { vm.goTo(p) } }
+    }
     var showBatch by remember { mutableStateOf(false) }
     var showJournal by remember { mutableStateOf(false) }
     var protectConfirm by remember { mutableStateOf<VFile?>(null) }

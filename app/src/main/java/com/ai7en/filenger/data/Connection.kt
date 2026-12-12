@@ -35,6 +35,9 @@ interface ConnectionDao {
     @Query("SELECT * FROM connections ORDER BY name COLLATE NOCASE")
     fun observeAll(): Flow<List<ConnectionEntity>>
 
+    @Query("SELECT * FROM connections WHERE id = :id")
+    suspend fun get(id: Long): ConnectionEntity?
+
     @Upsert
     suspend fun upsert(entity: ConnectionEntity)
 

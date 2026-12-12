@@ -28,6 +28,7 @@ class SettingsViewModel @Inject constructor(
     private val repo: SettingsRepository,
     private val trash: TrashManager,
     private val connections: com.ai7en.filenger.data.ConnectionDao,
+    private val syncScheduler: com.ai7en.filenger.data.SyncScheduler,
     @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
 ) : ViewModel() {
 
@@ -123,6 +124,17 @@ class SettingsViewModel @Inject constructor(
     val trashSize: StateFlow<Long> = _trashSize.asStateFlow()
 
     fun loadTrash() { viewModelScope.launch { _trashItems.value = trash.list(); _trashSize.value = trash.totalSize() } }
+
+    val connectionList: StateFlow<List<com.ai7en.filenger.data.ConnectionEntity>> =
+        connections.observeAll().stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun saveSyncJob(job: com.ai7en.filenger.data.SyncJob) {
+        viewModelScope.launch { repo.saveSyncJob(job); syncScheduler.schedule(job) }
+    }
+    fun deleteSyncJob(id: String) {
+        viewModelScope.launch { syncScheduler.cancel(id); repo.deleteSyncJob(id) }
+    }
+    fun runSyncNow(job: com.ai7en.filenger.data.SyncJob) { syncScheduler.runNow(job) }
 
     fun setTrashDays(days: Int) { viewModelScope.launch { repo.setTrashDays(days) } }
 

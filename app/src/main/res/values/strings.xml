@@ -324,4 +324,20 @@
     <string name="batch_conv_title">Конвертировать файлов: %1$d</string>
     <string name="batch_conv_summary">Готово: %1$d, ошибок: %2$d, сэкономлено %3$s</string>
     <string name="batch_conv_all_failed">Не удалось конвертировать ни один файл</string>
+    <string name="sync_title">Автосинхронизация</string>
+    <string name="sync_body">Копирует новые и изменённые файлы из локальной папки на FTP/SMB по расписанию, пока приложение закрыто.</string>
+    <string name="sync_every">каждые %1$d ч</string>
+    <string name="sync_every_short">%1$d ч</string>
+    <string name="sync_never">Ещё не запускалась</string>
+    <string name="sync_ok">Готово: файлов %1$s · %2$s</string>
+    <string name="sync_error">Ошибка: %1$s</string>
+    <string name="sync_run">Запустить сейчас</string>
+    <string name="sync_delete">Удалить</string>
+    <string name="sync_add">Добавить задание</string>
+    <string name="sync_note">Система сама выбирает точное время запуска; длинные синхронизации продолжаются в следующий запуск.</string>
+    <string name="sync_no_connections">Сначала сохраните FTP или SMB подключение на вкладке «Сеть».</string>
+    <string name="sync_name">Название</string>
+    <string name="sync_local">Локальная папка</string>
+    <string name="sync_remote">Папка на сервере</string>
+    <string name="sync_wifi">Только по Wi‑Fi (без мобильного интернета)</string>
 </resources>

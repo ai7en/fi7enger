@@ -407,6 +407,9 @@ fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
         }
         if (showTrash) TrashDialog(vm, onDismiss = { showTrash = false })
 
+        val syncConnections by vm.connectionList.collectAsStateWithLifecycle()
+        SyncCard(settings.syncJobs, syncConnections, vm)
+
         GlassCard(Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.settings_language), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.size(4.dp))
