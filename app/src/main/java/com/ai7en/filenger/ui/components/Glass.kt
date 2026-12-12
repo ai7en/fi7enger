@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -185,7 +186,11 @@ fun GlassCard(
             // Прозрачное стекло без размытия: фон видно сквозь панель, на краях он преломляется.
             // Лёгкая тонировка нужна только для читаемости текста поверх списка.
             style = GlassStyle.clear.then {
-                tint(background.copy(alpha = tintAlpha))
+                // На светлой теме тонировка цветом фона делала карточку невидимой: берём белую.
+                tint(
+                    if (background.luminance() > 0.5f) Color.White.copy(alpha = (tintAlpha + 0.28f).coerceAtMost(0.75f))
+                    else background.copy(alpha = tintAlpha),
+                )
                 shape(shape as? RoundedCornerShape ?: RoundedCornerShape(28.dp))
                 specularIntensity(0.6f)
                 chromaticAberrationStrength(0f)

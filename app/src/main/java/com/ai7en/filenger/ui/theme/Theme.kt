@@ -49,13 +49,13 @@ private fun tokens(dark: Boolean, blobs: List<Color>, design: DesignStyle = Desi
     DesignStyle.SoftGlass -> if (dark) {
         GlassTokens(Color(0x26FFFFFF), Color(0x3DFFFFFF), Color(0x26FFFFFF), Color(0x66FFFFFF), Color(0x99000000), blobs, design)
     } else {
-        GlassTokens(Color(0x80FFFFFF), Color(0xB3FFFFFF), Color(0x33FFFFFF), Color(0xFFFFFFFF), Color(0x552A3A7A), blobs, design)
+        GlassTokens(Color(0x99FFFFFF), Color(0xCCFFFFFF), Color(0x2E2A3A7A), Color(0xFFFFFFFF), Color(0x552A3A7A), blobs, design)
     }
     // Liquid Glass: почти прозрачные поверхности, яркие блики по краю.
     DesignStyle.LiquidGlass -> if (dark) {
         GlassTokens(Color(0x14FFFFFF), Color(0x2EFFFFFF), Color(0x38FFFFFF), Color(0xE6FFFFFF), Color(0x55000000), blobs, design)
     } else {
-        GlassTokens(Color(0x4DFFFFFF), Color(0x8CFFFFFF), Color(0x80FFFFFF), Color(0xFFFFFFFF), Color(0x302A3A7A), blobs, design)
+        GlassTokens(Color(0x66FFFFFF), Color(0x99FFFFFF), Color(0x302A3A7A), Color(0xFFFFFFFF), Color(0x442A3A7A), blobs, design)
     }
     // Soft Clay: матовые непрозрачные «выпуклые» поверхности, подкрашенные цветом выбранной палитры.
     DesignStyle.SoftClay -> {
