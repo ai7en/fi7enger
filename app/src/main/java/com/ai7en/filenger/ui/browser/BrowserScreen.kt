@@ -84,6 +84,7 @@ import androidx.compose.material.icons.twotone.ContentCut
 import androidx.compose.material.icons.twotone.ContentPaste
 import androidx.compose.material.icons.twotone.Audiotrack
 import androidx.compose.material.icons.twotone.Autorenew
+import androidx.compose.material.icons.twotone.Build
 import androidx.compose.material.icons.twotone.Check
 import androidx.compose.material.icons.twotone.CreateNewFolder
 import androidx.compose.material.icons.twotone.Delete
@@ -250,6 +251,8 @@ fun BrowserScreen(
     var renameTarget by remember { mutableStateOf<VFile?>(null) }
     var deleteTargets by remember { mutableStateOf<List<VFile>?>(null) }
     var optionsTarget by remember { mutableStateOf<VFile?>(null) }
+    var patchFile by remember { mutableStateOf<VFile?>(null) }
+    var patchRom by remember { mutableStateOf<File?>(null) }
     var convertPath by remember { mutableStateOf<String?>(null) }
 
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
@@ -604,6 +607,8 @@ fun BrowserScreen(
             canArchive = state.isLocal && !state.readOnly,
             canBrowse = state.isLocal && f.extension() in setOf("iso", "cso", "chd", "bin"),
             onBrowse = { optionsTarget = null; vm.openIso(f) },
+            canPatch = state.isLocal && !state.nested && !f.isDir && com.ai7en.filenger.core.patch.RomPatcher.isPatch(f.name),
+            onPatch = { optionsTarget = null; patchFile = f; patchRom = null },
             tag = state.tags[f.path],
             onTag = { c -> vm.setTag(f.path, c) },
             canTag = state.isLocal && !state.nested,
@@ -642,6 +647,27 @@ fun BrowserScreen(
             onRename = { optionsTarget = null; renameTarget = f },
             onDelete = { optionsTarget = null; deleteTargets = listOf(f) },
         )
+    }
+    patchFile?.let { pf ->
+        val rom = patchRom
+        if (rom == null) {
+            RomPickerDialog(
+                start = File(pf.path).parentFile ?: android.os.Environment.getExternalStorageDirectory(),
+                onPick = { patchRom = it },
+                onDismiss = { patchFile = null },
+            )
+        } else {
+            PatchNameDialog(
+                rom = rom,
+                onConfirm = { name ->
+                    requestNotifications()
+                    vm.applyPatch(File(pf.path), rom, name)
+                    patchFile = null
+                    patchRom = null
+                },
+                onDismiss = { patchFile = null; patchRom = null },
+            )
+        }
     }
     convertPath?.let { path ->
         ConvertDialog(path, onDismiss = { convertPath = null })
@@ -959,6 +985,8 @@ private fun FileOptionsDialog(
     onPin: () -> Unit,
     canBrowse: Boolean,
     onBrowse: () -> Unit,
+    canPatch: Boolean,
+    onPatch: () -> Unit,
     onOpen: () -> Unit,
     onOpenWith: () -> Unit,
     onExtract: () -> Unit,
@@ -984,6 +1012,7 @@ private fun FileOptionsDialog(
             if (canConvert) OptionRow(Icons.TwoTone.Autorenew, stringResource(R.string.action_convert), onConvert)
             if (canArchive) OptionRow(Icons.TwoTone.FolderZip, stringResource(R.string.action_archive), onArchive)
             if (canBrowse) OptionRow(Icons.TwoTone.FolderOpen, stringResource(R.string.action_browse_iso), onBrowse)
+            if (canPatch) OptionRow(Icons.TwoTone.Build, stringResource(R.string.action_patch), onPatch)
             if (canTag) {
                 Text(stringResource(R.string.tag_title), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 20.dp, top = 8.dp))
                 TagPicker(tag, onTag)

@@ -345,4 +345,16 @@
     <string name="thumbs_size">Used: %1$s</string>
     <string name="thumbs_clear">Clear cache</string>
     <string name="widget_hint">Pin folders in the app and they will appear here.</string>
+    <string name="action_patch">Apply patch</string>
+    <string name="patch_pick_title">Pick the game to patch</string>
+    <string name="patch_name_title">New file name</string>
+    <string name="patch_name_label">Name</string>
+    <string name="patch_exists">A file with this name already exists</string>
+    <string name="patch_apply">Patch</string>
+    <string name="task_patch">Patch: %1$s</string>
+    <string name="patch_done">Done: %1$s</string>
+    <string name="patch_err_unsupported">This patch format is not supported. IPS, UPS, BPS and PPF are supported.</string>
+    <string name="patch_err_corrupt">The patch file is damaged.</string>
+    <string name="patch_err_wrong">This patch does not fit this image. Check the game version and region, and whether the image header was removed or added.</string>
+    <string name="patch_err_result">The patch was applied, but the result checksum did not match. The file was deleted.</string>
 </resources>

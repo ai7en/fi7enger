@@ -539,6 +539,31 @@ class BrowserViewModel @Inject constructor(
         _state.update { it.copy(selected = emptySet()) }
     }
 
+    /** Патч образа игры: результат пишется рядом с оригиналом под новым именем, оригинал не меняется. */
+    fun applyPatch(patch: File, rom: File, outName: String) {
+        val out = File(rom.parentFile, outName)
+        tasks.submit(context.getString(R.string.task_patch, rom.name)) {
+            detail(patch.name)
+            if (out.exists()) throw java.io.IOException(context.getString(R.string.patch_exists))
+            try {
+                com.ai7en.filenger.core.patch.RomPatcher.apply(patch, rom, out) { progress(it) }
+                detail(context.getString(R.string.patch_done, out.name))
+            } catch (e: com.ai7en.filenger.core.patch.PatchException) {
+                out.delete()
+                val res = when (e.error) {
+                    com.ai7en.filenger.core.patch.PatchError.Unsupported -> R.string.patch_err_unsupported
+                    com.ai7en.filenger.core.patch.PatchError.Corrupt -> R.string.patch_err_corrupt
+                    com.ai7en.filenger.core.patch.PatchError.WrongRom -> R.string.patch_err_wrong
+                    com.ai7en.filenger.core.patch.PatchError.BadResult -> R.string.patch_err_result
+                }
+                throw java.io.IOException(context.getString(res))
+            } catch (e: Throwable) {
+                out.delete()
+                throw e
+            }
+        }
+    }
+
     private fun formatBytesShort(b: Long): String = when {
         b >= 1L shl 30 -> "%.2f GB".format(b / (1L shl 30).toDouble())
         b >= 1L shl 20 -> "%.1f MB".format(b / (1L shl 20).toDouble())

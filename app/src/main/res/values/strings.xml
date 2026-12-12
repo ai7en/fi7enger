@@ -345,4 +345,16 @@
     <string name="thumbs_size">Занято: %1$s</string>
     <string name="thumbs_clear">Очистить кеш</string>
     <string name="widget_hint">Закрепите папки в приложении, и они появятся здесь.</string>
+    <string name="action_patch">Применить патч</string>
+    <string name="patch_pick_title">Выберите игру для патча</string>
+    <string name="patch_name_title">Имя нового файла</string>
+    <string name="patch_name_label">Имя</string>
+    <string name="patch_exists">Файл с таким именем уже есть</string>
+    <string name="patch_apply">Пропатчить</string>
+    <string name="task_patch">Патч: %1$s</string>
+    <string name="patch_done">Готово: %1$s</string>
+    <string name="patch_err_unsupported">Этот формат патча не поддерживается. Нужны IPS, UPS, BPS или PPF.</string>
+    <string name="patch_err_corrupt">Файл патча повреждён.</string>
+    <string name="patch_err_wrong">Патч не подходит к этому образу. Проверьте версию и регион игры и то, что у образа не удалён или не добавлен заголовок.</string>
+    <string name="patch_err_result">Патч применился, но контрольная сумма результата не совпала. Файл удалён.</string>
 </resources>
