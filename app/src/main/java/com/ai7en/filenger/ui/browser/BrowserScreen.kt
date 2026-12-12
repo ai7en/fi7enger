@@ -47,6 +47,18 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.material.icons.twotone.GridView
 import androidx.compose.material.icons.twotone.History
+import androidx.compose.material.icons.twotone.Restore
+import androidx.compose.material.icons.twotone.Schedule
+import androidx.compose.material.icons.twotone.Category
+import androidx.compose.material.icons.twotone.SortByAlpha
+import androidx.compose.material.icons.twotone.Share
+import com.ai7en.filenger.ui.components.GlassMenuItem
+import com.ai7en.filenger.ui.components.GlassMenuDivider
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import com.ai7en.filenger.ui.shareFiles
 import androidx.compose.material.icons.twotone.Lock
 import androidx.compose.material.icons.twotone.Palette
 import androidx.compose.foundation.lazy.items
@@ -296,6 +308,15 @@ fun BrowserScreen(
     var showDuplicates by remember { mutableStateOf(false) }
     if (showAnalyze) AnalyzeDialog(vm, onDuplicates = { showAnalyze = false; showDuplicates = true }) { showAnalyze = false }
     if (showDuplicates) DuplicatesDialog(vm) { showDuplicates = false }
+    val listState = rememberLazyListState()
+    val gridState = rememberLazyGridState()
+    LaunchedEffect(state.restoreSeq) {
+        if (state.gridView) gridState.scrollToItem(state.restoreIndex, state.restoreOffset)
+        else listState.scrollToItem(state.restoreIndex, state.restoreOffset)
+        // Дальше запоминаем, докуда пролистал пользователь в этой папке.
+        if (state.gridView) snapshotFlow { gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset }.collect { vm.noteScroll(it.first, it.second) }
+        else snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }.collect { vm.noteScroll(it.first, it.second) }
+    }
     val density = LocalDensity.current
     var topBarHeight by remember { mutableStateOf(0.dp) }
     val tabs by vm.tabs.collectAsStateWithLifecycle()
@@ -322,6 +343,8 @@ fun BrowserScreen(
             }
             state.gridView -> LazyVerticalGrid(
                 GridCells.Adaptive(116.dp),
+                state = gridState,
+                modifier =
                 Modifier.fillMaxSize().glassSource(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -341,6 +364,7 @@ fun BrowserScreen(
             }
             else -> LazyColumn(
                 Modifier.fillMaxSize().glassSource(),
+                state = listState,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = listTop, bottom = 180.dp),
             ) {
@@ -418,6 +442,13 @@ fun BrowserScreen(
                         showCut = !state.readOnly,
                         onSelectAll = vm::selectAll,
                         onInvert = vm::invertSelection,
+                        onShare = {
+                            scope.launch {
+                                runCatching { vm.selectedFiles().filter { !it.isDir }.map { vm.resolveLocal(it) } }
+                                    .onSuccess { shareFiles(ctx, it) }
+                                    .onFailure { e -> android.widget.Toast.makeText(ctx, e.message ?: "", android.widget.Toast.LENGTH_SHORT).show() }
+                            }
+                        },
                         onRename = { if (state.selected.size == 1) renameTarget = vm.selectedFiles().singleOrNull() else showBatch = true },
                         onArchive = { vm.archive(vm.selectedFiles()) },
                         onDelete = { deleteTargets = vm.selectedFiles() },
@@ -495,6 +526,15 @@ fun BrowserScreen(
             tag = state.tags[f.path],
             onTag = { c -> vm.setTag(f.path, c) },
             canTag = state.isLocal && !state.nested,
+            canShare = !f.isDir,
+            onShare = {
+                optionsTarget = null
+                scope.launch {
+                    runCatching { vm.resolveLocal(f) }
+                        .onSuccess { shareFiles(ctx, listOf(it)) }
+                        .onFailure { e -> android.widget.Toast.makeText(ctx, e.message ?: "", android.widget.Toast.LENGTH_SHORT).show() }
+                }
+            },
             canProtect = f.isDir && state.isLocal && !state.nested,
             protectedNow = f.path in state.protectedDirs,
             onProtect = {
@@ -578,54 +618,40 @@ private fun HeaderCard(
                 GlassIconButton({ menu = true }, Icons.AutoMirrored.TwoTone.Sort, stringResource(R.string.sort_title))
                 GlassDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     listOf(
-                        SortField.Name to R.string.sort_name,
-                        SortField.Size to R.string.sort_size,
-                        SortField.Date to R.string.sort_date,
-                        SortField.Type to R.string.sort_type,
-                    ).forEach { (field, label) ->
-                        DropdownMenuItem(
-                            text = { Text(stringResource(label)) },
-                            trailingIcon = {
+                        Triple(SortField.Name, R.string.sort_name, Icons.TwoTone.SortByAlpha),
+                        Triple(SortField.Size, R.string.sort_size, Icons.TwoTone.Storage),
+                        Triple(SortField.Date, R.string.sort_date, Icons.TwoTone.Schedule),
+                        Triple(SortField.Type, R.string.sort_type, Icons.TwoTone.Category),
+                    ).forEach { (field, label, icon) ->
+                        GlassMenuItem(
+                            text = stringResource(label),
+                            icon = icon,
+                            selected = state.sortField == field,
+                            onClick = { onSort(field) },
+                            trailing = {
                                 if (state.sortField == field) Icon(
                                     if (state.sortAscending) Icons.TwoTone.ArrowUpward else Icons.TwoTone.ArrowDownward,
                                     null,
+                                    Modifier.size(20.dp),
+                                    tint = MaterialTheme.colorScheme.primary,
                                 )
                             },
-                            onClick = { onSort(field) },
                         )
                     }
-                    HorizontalDivider()
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.sort_folders_first)) },
-                        trailingIcon = { if (state.foldersFirst) Icon(Icons.TwoTone.Check, null) },
+                    GlassMenuDivider()
+                    GlassMenuItem(
+                        text = stringResource(R.string.sort_folders_first),
+                        icon = Icons.TwoTone.Folder,
+                        selected = state.foldersFirst,
                         onClick = onFoldersFirst,
+                        trailing = { if (state.foldersFirst) Icon(Icons.TwoTone.Check, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary) },
                     )
-                    HorizontalDivider()
-                    DropdownMenuItem(
-                        text = { Text(stringResource(if (state.gridView) R.string.menu_list else R.string.menu_grid)) },
-                        leadingIcon = { Icon(Icons.TwoTone.GridView, null) },
-                        onClick = { menu = false; onGrid() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.menu_journal)) },
-                        leadingIcon = { Icon(Icons.TwoTone.History, null) },
-                        onClick = { menu = false; onJournal() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.menu_compare)) },
-                        leadingIcon = { Icon(Icons.TwoTone.SwapHoriz, null) },
-                        onClick = { menu = false; onCompare() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.menu_recent)) },
-                        leadingIcon = { Icon(Icons.TwoTone.History, null) },
-                        onClick = { menu = false; onRecent() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.menu_analyze)) },
-                        leadingIcon = { Icon(Icons.TwoTone.DonutLarge, null) },
-                        onClick = { menu = false; onAnalyze() },
-                    )
+                    GlassMenuDivider()
+                    GlassMenuItem(stringResource(if (state.gridView) R.string.menu_list else R.string.menu_grid), { menu = false; onGrid() }, Icons.TwoTone.GridView)
+                    GlassMenuItem(stringResource(R.string.menu_recent), { menu = false; onRecent() }, Icons.TwoTone.History)
+                    GlassMenuItem(stringResource(R.string.menu_journal), { menu = false; onJournal() }, Icons.TwoTone.Restore)
+                    GlassMenuItem(stringResource(R.string.menu_compare), { menu = false; onCompare() }, Icons.TwoTone.SwapHoriz)
+                    GlassMenuItem(stringResource(R.string.menu_analyze), { menu = false; onAnalyze() }, Icons.TwoTone.DonutLarge)
                 }
             }
             Spacer(Modifier.size(4.dp))
@@ -777,6 +803,7 @@ private fun SelectionBar(
     showCut: Boolean,
     onSelectAll: () -> Unit,
     onInvert: () -> Unit,
+    onShare: () -> Unit,
     onRename: () -> Unit,
     onArchive: () -> Unit,
     onDelete: () -> Unit,
@@ -787,6 +814,7 @@ private fun SelectionBar(
             GlassIconButton(onInvert, Icons.TwoTone.SwapHoriz, stringResource(R.string.action_invert))
             GlassIconButton(onCopy, Icons.TwoTone.ContentCopy, stringResource(R.string.action_copy))
             if (showCut) GlassIconButton(onCut, Icons.TwoTone.ContentCut, stringResource(R.string.action_cut))
+            GlassIconButton(onShare, Icons.TwoTone.Share, stringResource(R.string.action_share))
             GlassIconButton(onRename, Icons.TwoTone.DriveFileRenameOutline, stringResource(R.string.action_rename))
             GlassIconButton(onArchive, Icons.TwoTone.FolderZip, stringResource(R.string.action_archive))
             GlassIconButton(onDelete, Icons.TwoTone.Delete, stringResource(R.string.action_delete), tint = MaterialTheme.colorScheme.error)
@@ -807,6 +835,8 @@ private fun FileOptionsDialog(
     tag: Int?,
     onTag: (Int?) -> Unit,
     canTag: Boolean,
+    canShare: Boolean,
+    onShare: () -> Unit,
     canProtect: Boolean,
     protectedNow: Boolean,
     onProtect: () -> Unit,
@@ -834,6 +864,7 @@ private fun FileOptionsDialog(
             )
             if (canOpen) OptionRow(Icons.AutoMirrored.TwoTone.OpenInNew, stringResource(R.string.action_open), onOpen)
             if (canOpenWith) OptionRow(Icons.AutoMirrored.TwoTone.OpenInNew, stringResource(R.string.action_open_with), onOpenWith)
+            if (canShare) OptionRow(Icons.TwoTone.Share, stringResource(R.string.action_share), onShare)
             if (canExtract) OptionRow(Icons.TwoTone.Unarchive, stringResource(R.string.action_extract), onExtract)
             if (canConvert) OptionRow(Icons.TwoTone.Autorenew, stringResource(R.string.action_convert), onConvert)
             if (canArchive) OptionRow(Icons.TwoTone.FolderZip, stringResource(R.string.action_archive), onArchive)

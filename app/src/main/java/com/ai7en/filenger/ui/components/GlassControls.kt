@@ -9,6 +9,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -230,10 +233,6 @@ fun GlassSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: 
 /** Иконка с диагональной градиентной заливкой (двухтоновый значок в общей палитре). */
 @Composable
 fun GradientIcon(icon: ImageVector, contentDescription: String?, modifier: Modifier = Modifier, from: Color, to: Color, flat: Color = to) {
-    if (LocalIconSet.current == IconSet.Solid) {
-        Icon(icon, contentDescription, modifier, tint = flat)
-        return
-    }
     Icon(
         icon,
         contentDescription,
@@ -349,8 +348,8 @@ fun GlassDropdownMenu(
             .background(
                 Brush.linearGradient(
                     listOf(
-                        lerp(scheme.surface, scheme.primary, 0.12f).copy(alpha = 0.97f),
-                        scheme.surface.copy(alpha = 0.97f),
+                        lerp(scheme.surface, scheme.primary, 0.12f),
+                        scheme.surface,
                     ),
                 ),
                 shape,
@@ -363,6 +362,45 @@ fun GlassDropdownMenu(
         shadowElevation = 16.dp,
         content = content,
     )
+}
+
+/** Пункт выпадающего меню: единая высота, значок слева (или пустое место), выбранный — акцентом. */
+@Composable
+fun GlassMenuItem(
+    text: String,
+    onClick: () -> Unit,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    selected: Boolean = false,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val color = if (selected) scheme.primary else scheme.onSurface
+    androidx.compose.foundation.layout.Row(
+        Modifier
+            .fillMaxWidth()
+            .widthIn(min = 230.dp)
+            .heightIn(min = 52.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) {
+            Icon(icon, null, Modifier.size(22.dp), tint = if (selected) scheme.primary else scheme.onSurfaceVariant)
+        } else {
+            Spacer(Modifier.size(22.dp))
+        }
+        Spacer(Modifier.size(14.dp))
+        Text(text, Modifier.weight(1f), color = color, style = MaterialTheme.typography.bodyLarge)
+        if (trailing != null) {
+            Spacer(Modifier.size(10.dp))
+            trailing()
+        }
+    }
+}
+
+@Composable
+fun GlassMenuDivider() {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp).height(1.dp).background(LocalGlass.current.stroke))
 }
 
 /** Сегментный переключатель: общая дорожка, выбранный сегмент пружинисто «переезжает». Подписи всегда в одну строку. */

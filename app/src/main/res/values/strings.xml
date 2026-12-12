@@ -272,4 +272,6 @@
     <string name="protect_confirm">Папка будет закрыта биометрией или кодом экрана внутри Filenger и скрыта из поиска и дубликатов. Файлы при этом не шифруются: другие приложения и компьютер по USB их увидят.</string>
     <string name="protect_need_lock">Включите блокировку экрана или биометрию в настройках телефона</string>
     <string name="protect_prompt">Подтвердите доступ к защищённой папке</string>
+    <string name="action_share">Поделиться</string>
+    <string name="share_chooser">Поделиться через</string>
 </resources>

@@ -77,6 +77,9 @@ data class BrowserState(
     val gridView: Boolean = false,
     val recent: List<String> = emptyList(),
     val protectedDirs: Set<String> = emptySet(),
+    val restoreIndex: Int = 0,
+    val restoreOffset: Int = 0,
+    val restoreSeq: Int = 0,
     @StringRes val message: Int? = null,
 )
 
@@ -128,6 +131,13 @@ class BrowserViewModel @Inject constructor(
     private var raw: List<VFile> = emptyList()
     private var settings = AppSettings()
     private var tagFilter: Int? = null
+    // Позиция прокрутки по папкам: ключ «вкладка:путь». Нужна, чтобы после выхода из папки список встал на прежнее место.
+    private val scrollMemory = HashMap<String, Pair<Int, Int>>()
+    private var scrollKey = ""
+
+    fun noteScroll(index: Int, offset: Int) {
+        if (scrollKey.isNotEmpty()) scrollMemory[scrollKey] = index to offset
+    }
 
     init {
         viewModelScope.launch {
@@ -232,8 +242,13 @@ class BrowserViewModel @Inject constructor(
                     if (seq != loadSeq) return@onSuccess
                     raw = list
                     session.setPath(target.tabId, path)
+                    scrollKey = "${target.tabId}:$path"
+                    val saved = scrollMemory[scrollKey] ?: (0 to 0)
                     _state.update {
                         it.copy(
+                            restoreIndex = saved.first,
+                            restoreOffset = saved.second,
+                            restoreSeq = it.restoreSeq + 1,
                             path = path,
                             items = sorted(list),
                             loading = false,

@@ -95,33 +95,6 @@ private fun HourStepper(label: String, hour: Int, onChange: (Int) -> Unit) {
     }
 }
 
-/** Мини-экран «Файлы»: показывает выбранные оформление, акцент, значки и кнопки без выхода из настроек. */
-@Composable
-private fun ThemePreview() {
-    GlassCard(Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.settings_preview), style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.size(8.dp))
-        listOf(
-            Triple(Icons.TwoTone.Folder, Color(0xFFFFB454), "Download"),
-            Triple(Icons.TwoTone.Image, Color(0xFFFF7FB0), "cover.png"),
-            Triple(Icons.TwoTone.Movie, Color(0xFFA48BFF), "trailer.mp4"),
-        ).forEach { (icon, tint, name) ->
-            GlassCard(Modifier.fillMaxWidth().padding(vertical = 3.dp), contentPadding = 8.dp, blur = false) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    GlassIconTile(icon, tint)
-                    Text(name, Modifier.weight(1f))
-                    GlassIconButton({}, Icons.TwoTone.MoreVert, null)
-                }
-            }
-        }
-        Spacer(Modifier.size(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            GlassButton({}) { Text(stringResource(R.string.action_ok)) }
-            GlassTextButton({}) { Text(stringResource(R.string.action_cancel)) }
-        }
-    }
-}
-
 @Composable
 private fun AccentSwatch(id: AccentId, selected: Boolean, onClick: () -> Unit) {
     val dark = MaterialTheme.colorScheme.background.let { (it.red + it.green + it.blue) / 3f < 0.5f }
@@ -185,8 +158,6 @@ fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
             { tab = it },
         )
         if (tab == 0) {
-        ThemePreview()
-
         GlassCard(Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.settings_theme), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.size(8.dp))
@@ -277,14 +248,14 @@ fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
             Spacer(Modifier.size(8.dp))
             val sets = IconSet.entries
             GlassSegmented(
-                listOf(stringResource(R.string.icons_duotone), stringResource(R.string.icons_rounded), stringResource(R.string.icons_outlined), stringResource(R.string.icons_filled), stringResource(R.string.icons_solid)),
+                listOf(stringResource(R.string.icons_duotone), stringResource(R.string.icons_rounded), stringResource(R.string.icons_outlined), stringResource(R.string.icons_filled)),
                 sets.indexOf(settings.iconSet),
                 { vm.setIconSet(sets[it]) },
             )
             Spacer(Modifier.size(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 listOf(Icons.TwoTone.Folder, Icons.TwoTone.Image, Icons.TwoTone.Movie, Icons.TwoTone.Audiotrack, Icons.TwoTone.FolderZip, Icons.TwoTone.Description).forEach {
-                    GlassIconTile(it, MaterialTheme.colorScheme.primary, size = 44.dp)
+                    GlassIconTile(it, MaterialTheme.colorScheme.primary, size = 40.dp)
                 }
             }
         }

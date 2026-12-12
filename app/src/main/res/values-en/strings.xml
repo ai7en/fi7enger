@@ -272,4 +272,6 @@
     <string name="protect_confirm">The folder will be locked with biometrics or the screen lock inside Filenger and hidden from search and duplicates. Files are NOT encrypted: other apps and a computer over USB can still see them.</string>
     <string name="protect_need_lock">Turn on a screen lock or biometrics in the phone settings</string>
     <string name="protect_prompt">Confirm access to the protected folder</string>
+    <string name="action_share">Share</string>
+    <string name="share_chooser">Share via</string>
 </resources>

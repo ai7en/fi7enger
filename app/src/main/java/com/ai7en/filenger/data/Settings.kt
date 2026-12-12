@@ -27,7 +27,7 @@ enum class DesignStyle { SoftGlass, LiquidGlass, SoftClay }
 
 enum class AccentId { Palette, Blue, Green, Orange, Pink, Red, Violet, Teal, Yellow, Graphite }
 
-enum class IconSet { Duotone, Rounded, Outlined, Filled, Solid }
+enum class IconSet { Duotone, Rounded, Outlined, Filled }
 
 enum class ButtonStyle { Capsule, Tile, Outline, Flat }
 
