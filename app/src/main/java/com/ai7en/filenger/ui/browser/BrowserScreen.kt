@@ -608,8 +608,8 @@ private fun HeaderCard(
     onPinnedGo: (String) -> Unit,
     onUnpin: (String) -> Unit,
 ) {
-    var menu
-    var pinMenu by remember { mutableStateOf(false) } by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    var pinMenu by remember { mutableStateOf(false) }
     GlassCard(Modifier.fillMaxWidth(), strong = true, contentPadding = 8.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             GlassIconButton(onUp, Icons.TwoTone.ArrowUpward, stringResource(R.string.action_up), enabled = !state.atRoot || state.nested)
