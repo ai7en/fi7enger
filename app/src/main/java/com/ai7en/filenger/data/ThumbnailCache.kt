@@ -104,7 +104,7 @@ class ThumbFetcher(
         }
         // Запасной путь: обычная загрузка оригинала (Android 8–9 или файл, из которого не вышла миниатюра).
         val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(data.file.extension.lowercase())
-        return SourceResult(ImageSource(data.file.toOkioPath(), options.context), mime, DataSource.DISK)
+        return SourceResult(ImageSource(data.file.toOkioPath()), mime, DataSource.DISK)
     }
 
     class Factory(private val cache: ThumbnailCache) : Fetcher.Factory<ThumbRequest> {
