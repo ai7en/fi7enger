@@ -209,8 +209,11 @@ fun GlassCard(
             ),
         )
     }
+    val light = background.luminance() > 0.5f
     val borderBrush = when {
         highlight -> Brush.linearGradient(listOf(primary.copy(alpha = 0.9f), primary.copy(alpha = 0.4f)))
+        // Светлая тема: белый блик на светлом фоне невидим, поэтому контур идёт одним тоном с лёгким перепадом яркости.
+        light && !clay -> Brush.linearGradient(listOf(glass.stroke.copy(alpha = glass.stroke.alpha * 0.75f), glass.stroke))
         liquid -> Brush.linearGradient(listOf(glass.strokeBright, glass.stroke, glass.strokeBright.copy(alpha = 0.55f)))
         clay -> Brush.linearGradient(listOf(glass.strokeBright, Color.Transparent, glass.stroke))
         else -> Brush.linearGradient(listOf(glass.strokeBright, glass.stroke))
