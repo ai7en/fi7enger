@@ -340,4 +340,8 @@
     <string name="sync_local">Local folder</string>
     <string name="sync_remote">Server folder</string>
     <string name="sync_wifi">Unmetered networks only (no mobile data)</string>
+    <string name="thumbs_title">Thumbnail cache</string>
+    <string name="thumbs_body">Ready-made photo and video previews are kept on the device so folders open faster. Old ones are removed automatically above 256 MB.</string>
+    <string name="thumbs_size">Used: %1$s</string>
+    <string name="thumbs_clear">Clear cache</string>
 </resources>

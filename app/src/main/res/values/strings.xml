@@ -340,4 +340,8 @@
     <string name="sync_local">Локальная папка</string>
     <string name="sync_remote">Папка на сервере</string>
     <string name="sync_wifi">Только по Wi‑Fi (без мобильного интернета)</string>
+    <string name="thumbs_title">Кеш миниатюр</string>
+    <string name="thumbs_body">Готовые превью фото и видео хранятся на устройстве, поэтому папки открываются быстрее. Лишнее удаляется само, когда кеш больше 256 МБ.</string>
+    <string name="thumbs_size">Занято: %1$s</string>
+    <string name="thumbs_clear">Очистить кеш</string>
 </resources>

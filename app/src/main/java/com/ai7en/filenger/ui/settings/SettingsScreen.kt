@@ -407,6 +407,18 @@ fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
         }
         if (showTrash) TrashDialog(vm, onDismiss = { showTrash = false })
 
+        GlassCard(Modifier.fillMaxWidth()) {
+            val thumbSize by vm.thumbSize.collectAsStateWithLifecycle()
+            LaunchedEffect(Unit) { vm.loadThumbSize() }
+            Text(stringResource(R.string.thumbs_title), style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.size(4.dp))
+            Text(stringResource(R.string.thumbs_body), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.size(6.dp))
+            Text(stringResource(R.string.thumbs_size, formatTrashSize(thumbSize)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.size(12.dp))
+            GlassButton({ vm.clearThumbs() }) { Text(stringResource(R.string.thumbs_clear)) }
+        }
+
         val syncConnections by vm.connectionList.collectAsStateWithLifecycle()
         SyncCard(settings.syncJobs, syncConnections, vm)
 

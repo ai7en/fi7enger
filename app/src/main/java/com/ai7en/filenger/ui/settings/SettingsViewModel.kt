@@ -29,6 +29,7 @@ class SettingsViewModel @Inject constructor(
     private val trash: TrashManager,
     private val connections: com.ai7en.filenger.data.ConnectionDao,
     private val syncScheduler: com.ai7en.filenger.data.SyncScheduler,
+    private val thumbs: com.ai7en.filenger.data.ThumbnailCache,
     @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
 ) : ViewModel() {
 
@@ -122,6 +123,11 @@ class SettingsViewModel @Inject constructor(
 
     private val _trashSize = MutableStateFlow(0L)
     val trashSize: StateFlow<Long> = _trashSize.asStateFlow()
+
+    private val _thumbSize = MutableStateFlow(0L)
+    val thumbSize: StateFlow<Long> = _thumbSize.asStateFlow()
+    fun loadThumbSize() { viewModelScope.launch { _thumbSize.value = thumbs.size() } }
+    fun clearThumbs() { viewModelScope.launch { thumbs.clear(); _thumbSize.value = thumbs.size() } }
 
     fun loadTrash() { viewModelScope.launch { _trashItems.value = trash.list(); _trashSize.value = trash.totalSize() } }
 

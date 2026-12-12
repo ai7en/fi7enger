@@ -797,7 +797,7 @@ private fun GridTile(
             Box(Modifier.fillMaxWidth().height(84.dp), contentAlignment = Alignment.Center) {
                 if (showThumbnail && (kind == FileKind.Image || kind == FileKind.Video)) {
                     AsyncImage(
-                        model = File(file.path),
+                        model = remember(file) { com.ai7en.filenger.data.ThumbRequest(File(file.path), file.modified) },
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)),
@@ -862,7 +862,7 @@ private fun FileRow(
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (showThumbnail && (kind == FileKind.Image || kind == FileKind.Video)) {
                 AsyncImage(
-                    model = File(file.path),
+                    model = remember(file) { com.ai7en.filenger.data.ThumbRequest(File(file.path), file.modified) },
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)),
