@@ -13,6 +13,8 @@ import com.ai7en.filenger.data.TrashManager
 import com.ai7en.filenger.data.ThemeMode
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -117,7 +119,21 @@ class SettingsViewModel @Inject constructor(
     private val _trashItems = MutableStateFlow<List<TrashItem>>(emptyList())
     val trashItems: StateFlow<List<TrashItem>> = _trashItems.asStateFlow()
 
-    fun loadTrash() { viewModelScope.launch { _trashItems.value = trash.list() } }
+    private val _trashSize = MutableStateFlow(0L)
+    val trashSize: StateFlow<Long> = _trashSize.asStateFlow()
+
+    fun loadTrash() { viewModelScope.launch { _trashItems.value = trash.list(); _trashSize.value = trash.totalSize() } }
+
+    fun setTrashDays(days: Int) { viewModelScope.launch { repo.setTrashDays(days) } }
+
+    init {
+        // Автоочистка корзины при запуске и при смене срока.
+        viewModelScope.launch {
+            settings.map { it.trashDays }.distinctUntilChanged().collect { d ->
+                if (trash.purgeOlderThan(d) > 0) loadTrash()
+            }
+        }
+    }
 
     fun restore(item: TrashItem) {
         viewModelScope.launch { runCatching { trash.restore(item.id) }; _trashItems.value = trash.list() }

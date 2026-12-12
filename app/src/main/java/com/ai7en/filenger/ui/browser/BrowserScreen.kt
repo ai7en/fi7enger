@@ -52,6 +52,8 @@ import androidx.compose.material.icons.twotone.Schedule
 import androidx.compose.material.icons.twotone.Category
 import androidx.compose.material.icons.twotone.SortByAlpha
 import androidx.compose.material.icons.twotone.Share
+import androidx.compose.material.icons.twotone.Info
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.twotone.NoteAdd
 import com.ai7en.filenger.ui.components.GlassMenuItem
 import com.ai7en.filenger.ui.components.GlassMenuDivider
@@ -251,7 +253,17 @@ fun BrowserScreen(
         hasAccess = now
     }
 
-    BackHandler(enabled = state.selected.isNotEmpty() || !state.atRoot || state.nested) { vm.back() }
+    var backProgress by androidx.compose.runtime.mutableFloatStateOf(0f)
+    androidx.activity.compose.PredictiveBackHandler(enabled = state.selected.isNotEmpty() || !state.atRoot || state.nested) { events ->
+        try {
+            events.collect { backProgress = it.progress }
+            vm.back()
+        } catch (_: kotlinx.coroutines.CancellationException) {
+            // жест отменён — список возвращается на место
+        } finally {
+            backProgress = 0f
+        }
+    }
 
     val needsPermission = state.isLocal && !state.nested && !hasAccess
 
@@ -303,6 +315,8 @@ fun BrowserScreen(
     var showSearch by remember { mutableStateOf(false) }
     var showRecent by remember { mutableStateOf(false) }
     var showCompare by remember { mutableStateOf(false) }
+    var propsTarget by remember { mutableStateOf<VFile?>(null) }
+    propsTarget?.let { PropertiesDialog(it, vm.resolveLocalOrNull(it)) { propsTarget = null } }
     if (showCompare) CompareDialog(vm) { showCompare = false }
     if (showRecent) RecentDialog(state.recent, onOpen = { showRecent = false; openFile(it) }, onClear = vm::clearRecent) { showRecent = false }
     var showAnalyze by remember { mutableStateOf(false) }
@@ -323,7 +337,18 @@ fun BrowserScreen(
     var topBarHeight by remember { mutableStateOf(0.dp) }
     val tabs by vm.tabs.collectAsStateWithLifecycle()
 
-    Box(Modifier.fillMaxSize()) {
+    Box(
+        Modifier.fillMaxSize().then(
+            if (backProgress > 0f) Modifier.graphicsLayer {
+                val s = 1f - 0.08f * backProgress
+                scaleX = s
+                scaleY = s
+                alpha = 1f - 0.25f * backProgress
+                shape = RoundedCornerShape(28.dp)
+                clip = true
+            } else Modifier,
+        ),
+    ) {
         val listTop = topBarHeight + 8.dp
         // Своё дерево на каждую папку: старый список не остаётся поверх нового при входе и выходе.
         androidx.compose.runtime.key(state.path) {
@@ -538,6 +563,7 @@ fun BrowserScreen(
             tag = state.tags[f.path],
             onTag = { c -> vm.setTag(f.path, c) },
             canTag = state.isLocal && !state.nested,
+            onProps = { optionsTarget = null; propsTarget = f },
             canShare = !f.isDir,
             onShare = {
                 optionsTarget = null
@@ -877,6 +903,7 @@ private fun FileOptionsDialog(
     tag: Int?,
     onTag: (Int?) -> Unit,
     canTag: Boolean,
+    onProps: () -> Unit,
     canShare: Boolean,
     onShare: () -> Unit,
     canProtect: Boolean,
@@ -906,6 +933,7 @@ private fun FileOptionsDialog(
             )
             if (canOpen) OptionRow(Icons.AutoMirrored.TwoTone.OpenInNew, stringResource(R.string.action_open), onOpen)
             if (canOpenWith) OptionRow(Icons.AutoMirrored.TwoTone.OpenInNew, stringResource(R.string.action_open_with), onOpenWith)
+            OptionRow(Icons.TwoTone.Info, stringResource(R.string.action_properties), onProps)
             if (canShare) OptionRow(Icons.TwoTone.Share, stringResource(R.string.action_share), onShare)
             if (canExtract) OptionRow(Icons.TwoTone.Unarchive, stringResource(R.string.action_extract), onExtract)
             if (canConvert) OptionRow(Icons.TwoTone.Autorenew, stringResource(R.string.action_convert), onConvert)

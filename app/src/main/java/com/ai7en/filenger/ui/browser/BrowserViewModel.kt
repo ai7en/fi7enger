@@ -350,6 +350,9 @@ class BrowserViewModel @Inject constructor(
 
     suspend fun resolveLocal(file: VFile): File = resolver.local(file.path)
 
+    /** Файл на локальной памяти (без скачивания); для FTP/SMB и архивов — null. */
+    fun resolveLocalOrNull(file: VFile): File? = if (active.fs.isLocal) File(file.path).takeIf { it.exists() } else null
+
     private fun runOp(@StringRes done: Int? = null, block: suspend () -> Unit) {
         viewModelScope.launch {
             _state.update { it.copy(loading = true) }

@@ -298,4 +298,25 @@
     <string name="receive_label">Save to Filenger</string>
     <string name="receive_text_name">Text.txt</string>
     <string name="receive_need_access">Open Filenger first and allow access to all files</string>
+    <string name="action_properties">Properties</string>
+    <string name="props_name">Name</string>
+    <string name="props_path">Path</string>
+    <string name="props_type">Type</string>
+    <string name="props_folder">Folder</string>
+    <string name="props_size">Size</string>
+    <string name="props_modified">Modified</string>
+    <string name="props_access">Access</string>
+    <string name="props_hidden">hidden</string>
+    <string name="props_resolution">Resolution</string>
+    <string name="props_duration">Duration</string>
+    <string name="props_checksum">Checksum</string>
+    <string name="props_compute">Calculate</string>
+    <string name="props_copy">Copy</string>
+    <string name="props_reference">Reference checksum to compare</string>
+    <string name="props_match">Match</string>
+    <string name="props_mismatch">Does not match</string>
+    <string name="trash_auto">Empty trash automatically</string>
+    <string name="trash_never">Never</string>
+    <string name="trash_days">%1$d d</string>
+    <string name="trash_size">Trash size: %1$s</string>
 </resources>

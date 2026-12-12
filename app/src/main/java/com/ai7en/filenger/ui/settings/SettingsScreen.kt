@@ -390,6 +390,19 @@ fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
                 GlassSwitch(settings.useTrash, { vm.setUseTrash(it) })
             }
             Spacer(Modifier.size(12.dp))
+            Text(stringResource(R.string.trash_auto), style = MaterialTheme.typography.titleSmall)
+            Spacer(Modifier.size(6.dp))
+            val days = listOf(0, 7, 30, 90)
+            GlassSegmented(
+                listOf(stringResource(R.string.trash_never), stringResource(R.string.trash_days, 7), stringResource(R.string.trash_days, 30), stringResource(R.string.trash_days, 90)),
+                days.indexOf(settings.trashDays).coerceAtLeast(0),
+                { vm.setTrashDays(days[it]) },
+            )
+            val trashSize by vm.trashSize.collectAsStateWithLifecycle()
+            androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadTrash() }
+            Spacer(Modifier.size(6.dp))
+            Text(stringResource(R.string.trash_size, formatTrashSize(trashSize)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.size(12.dp))
             GlassButton({ vm.loadTrash(); showTrash = true }) { Text(stringResource(R.string.trash_open)) }
         }
         if (showTrash) TrashDialog(vm, onDismiss = { showTrash = false })
@@ -494,4 +507,11 @@ private fun AddSwatch(onClick: () -> Unit) {
         Spacer(Modifier.size(6.dp))
         Text(stringResource(R.string.custom_from_image), style = MaterialTheme.typography.labelMedium)
     }
+}
+
+private fun formatTrashSize(bytes: Long): String = when {
+    bytes >= 1L shl 30 -> "%.1f GB".format(bytes / (1L shl 30).toDouble())
+    bytes >= 1L shl 20 -> "%.1f MB".format(bytes / (1L shl 20).toDouble())
+    bytes >= 1L shl 10 -> "%.0f KB".format(bytes / 1024.0)
+    else -> "$bytes B"
 }

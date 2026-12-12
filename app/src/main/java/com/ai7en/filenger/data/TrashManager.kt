@@ -87,6 +87,23 @@ class TrashManager @Inject constructor() {
         Unit
     }
 
+    /** Общий размер всего, что лежит в корзине. */
+    suspend fun totalSize(): Long = withContext(Dispatchers.IO) {
+        root.walkTopDown().filter { it.isFile && it.name != ".nomedia" }.sumOf { it.length() }
+    }
+
+    /** Удаляет записи старше [days] суток. 0 — ничего не удалять. Возвращает число удалённых записей. */
+    suspend fun purgeOlderThan(days: Int): Int = withContext(Dispatchers.IO) {
+        if (days <= 0) return@withContext 0
+        val limit = System.currentTimeMillis() - days * 86_400_000L
+        var removed = 0
+        root.listFiles { f -> f.isDirectory }.orEmpty().forEach { entry ->
+            val at = runCatching { File(entry, "origin.txt").readLines().getOrNull(1)?.toLong() }.getOrNull() ?: entry.lastModified()
+            if (at < limit && entry.deleteRecursively()) removed++
+        }
+        removed
+    }
+
     suspend fun empty() = withContext(Dispatchers.IO) {
         root.listFiles { f -> f.isDirectory }.orEmpty().forEach { it.deleteRecursively() }
     }

@@ -45,6 +45,8 @@ data class AppSettings(
     val sortAscending: Boolean = true,
     val foldersFirst: Boolean = true,
     val useTrash: Boolean = true,
+    /** Через сколько дней очищать корзину; 0 — никогда. */
+    val trashDays: Int = 30,
     val statusStyle: StatusStyle = StatusStyle.Fade,
     val designStyle: DesignStyle = DesignStyle.SoftGlass,
     val highRefresh: Boolean = true,
@@ -84,6 +86,7 @@ class SettingsRepository @Inject constructor(
         val sortAscending = booleanPreferencesKey("sort_ascending")
         val foldersFirst = booleanPreferencesKey("folders_first")
         val useTrash = booleanPreferencesKey("use_trash")
+        val trashDays = intPreferencesKey("trash_days")
         val statusStyle = stringPreferencesKey("status_style")
         val designStyle = stringPreferencesKey("design_style")
         val highRefresh = booleanPreferencesKey("high_refresh")
@@ -112,6 +115,7 @@ class SettingsRepository @Inject constructor(
             sortAscending = p[Keys.sortAscending] ?: true,
             foldersFirst = p[Keys.foldersFirst] ?: true,
             useTrash = p[Keys.useTrash] ?: true,
+            trashDays = p[Keys.trashDays] ?: 30,
             statusStyle = parse(p[Keys.statusStyle], StatusStyle.Fade),
             designStyle = parse(p[Keys.designStyle], DesignStyle.SoftGlass),
             highRefresh = p[Keys.highRefresh] ?: true,
@@ -187,6 +191,10 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setButtonStyle(value: ButtonStyle) {
         context.dataStore.edit { it[Keys.buttonStyle] = value.name }
+    }
+
+    suspend fun setTrashDays(value: Int) {
+        context.dataStore.edit { it[Keys.trashDays] = value }
     }
 
     suspend fun setGradients(value: Boolean) {

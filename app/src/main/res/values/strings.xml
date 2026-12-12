@@ -298,4 +298,25 @@
     <string name="receive_label">Сохранить в Filenger</string>
     <string name="receive_text_name">Текст.txt</string>
     <string name="receive_need_access">Сначала откройте Filenger и разрешите доступ ко всем файлам</string>
+    <string name="action_properties">Свойства</string>
+    <string name="props_name">Имя</string>
+    <string name="props_path">Путь</string>
+    <string name="props_type">Тип</string>
+    <string name="props_folder">Папка</string>
+    <string name="props_size">Размер</string>
+    <string name="props_modified">Изменён</string>
+    <string name="props_access">Доступ</string>
+    <string name="props_hidden">скрытый</string>
+    <string name="props_resolution">Разрешение</string>
+    <string name="props_duration">Длительность</string>
+    <string name="props_checksum">Контрольная сумма</string>
+    <string name="props_compute">Вычислить</string>
+    <string name="props_copy">Копировать</string>
+    <string name="props_reference">Эталонная сумма для сверки</string>
+    <string name="props_match">Совпадает</string>
+    <string name="props_mismatch">Не совпадает</string>
+    <string name="trash_auto">Очищать корзину автоматически</string>
+    <string name="trash_never">Никогда</string>
+    <string name="trash_days">%1$d дн.</string>
+    <string name="trash_size">Занято в корзине: %1$s</string>
 </resources>
