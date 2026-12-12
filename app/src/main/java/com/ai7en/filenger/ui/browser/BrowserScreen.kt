@@ -47,6 +47,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.material.icons.twotone.GridView
 import androidx.compose.material.icons.twotone.History
+import androidx.compose.material.icons.twotone.Lock
 import androidx.compose.material.icons.twotone.Palette
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -240,10 +241,41 @@ fun BrowserScreen(
 
     val needsPermission = state.isLocal && !state.nested && !hasAccess
 
+    val guarded: (String, () -> Unit) -> Unit = { path, go ->
+        if (vm.needsUnlock(path)) authenticate(ctx, ctx.getString(R.string.protect_prompt)) { vm.unlock(path); go() } else go()
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.relock() }
+    var showBatch by remember { mutableStateOf(false) }
+    var showJournal by remember { mutableStateOf(false) }
+    var protectConfirm by remember { mutableStateOf<VFile?>(null) }
+    val journalEntries by vm.journalEntries.collectAsStateWithLifecycle()
+    val undoBar by vm.undoBar.collectAsStateWithLifecycle()
+    if (showBatch) BatchRenameDialog(
+        files = vm.selectedFiles(),
+        existing = state.items.map { it.name }.toSet(),
+        onApply = vm::renameMany,
+        onDismiss = { showBatch = false },
+    )
+    if (showJournal) JournalDialog(journalEntries, vm::undo) { showJournal = false }
+    protectConfirm?.let { f ->
+        GlassAlertDialog(
+            onDismissRequest = { protectConfirm = null },
+            text = { Text(stringResource(R.string.protect_confirm)) },
+            confirmButton = {
+                GlassButton({
+                    protectConfirm = null
+                    if (canAuthenticate(ctx)) { vm.setProtected(f.path, true); vm.unlock(f.path) }
+                    else android.widget.Toast.makeText(ctx, R.string.protect_need_lock, android.widget.Toast.LENGTH_LONG).show()
+                }) { Text(stringResource(R.string.action_ok)) }
+            },
+            dismissButton = { GlassTextButton({ protectConfirm = null }) { Text(stringResource(R.string.action_cancel)) } },
+        )
+    }
+
     val openFile: (VFile) -> Unit = { f ->
         if (state.isLocal && !f.isDir && !state.nested) vm.addRecent(f.path)
         when (f.kind()) {
-            FileKind.Folder -> vm.open(f)
+            FileKind.Folder -> guarded(f.path) { vm.open(f) }
             FileKind.Text -> onOpenEditor(f.path)
             FileKind.Audio, FileKind.Video -> onOpenMedia(f.path)
             FileKind.Image -> onOpenImage(f.path)
@@ -339,7 +371,7 @@ fun BrowserScreen(
                 .padding(horizontal = 16.dp),
         ) {
             Spacer(Modifier.size(8.dp))
-            HeaderCard(state, vm::up, vm::refresh, vm::setSort, vm::toggleFoldersFirst, { showSearch = true }, { showAnalyze = true }, { showRecent = true }, vm::toggleGrid, { showCompare = true })
+            HeaderCard(state, vm::up, vm::refresh, vm::setSort, vm::toggleFoldersFirst, { showSearch = true }, { showAnalyze = true }, { showRecent = true }, vm::toggleGrid, { showCompare = true }, { showJournal = true })
             Spacer(Modifier.size(8.dp))
             TabStrip(tabs, vm::selectTab, vm::closeTab, vm::newTab)
             val usedTags = state.tags.values.toSet().sorted()
@@ -352,7 +384,7 @@ fun BrowserScreen(
                     if (state.pinned.isNotEmpty()) {
                         Icon(Icons.TwoTone.PushPin, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
                         state.pinned.forEach { p ->
-                            GlassChip(state.path == p, { vm.goTo(p) }, p.substringAfterLast('/').ifEmpty { p })
+                            GlassChip(state.path == p, { guarded(p) { vm.goTo(p) } }, p.substringAfterLast('/').ifEmpty { p })
                         }
                     }
                     usedTags.forEach { c ->
@@ -377,6 +409,7 @@ fun BrowserScreen(
                 horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                undoBar?.let { b -> UndoBar(b, onUndo = { vm.undo(b.id) }, onTimeout = { vm.dismissUndoBar(b.id) }) }
                 if (state.selected.isNotEmpty()) {
                     SelectionBar(
                         count = state.selected.size,
@@ -385,7 +418,7 @@ fun BrowserScreen(
                         showCut = !state.readOnly,
                         onSelectAll = vm::selectAll,
                         onInvert = vm::invertSelection,
-                        onRename = { renameTarget = vm.selectedFiles().singleOrNull() },
+                        onRename = { if (state.selected.size == 1) renameTarget = vm.selectedFiles().singleOrNull() else showBatch = true },
                         onArchive = { vm.archive(vm.selectedFiles()) },
                         onDelete = { deleteTargets = vm.selectedFiles() },
                     )
@@ -462,6 +495,13 @@ fun BrowserScreen(
             tag = state.tags[f.path],
             onTag = { c -> vm.setTag(f.path, c) },
             canTag = state.isLocal && !state.nested,
+            canProtect = f.isDir && state.isLocal && !state.nested,
+            protectedNow = f.path in state.protectedDirs,
+            onProtect = {
+                optionsTarget = null
+                if (f.path in state.protectedDirs) authenticate(ctx, ctx.getString(R.string.protect_prompt)) { vm.setProtected(f.path, false) }
+                else protectConfirm = f
+            },
             canPin = f.isDir && state.isLocal,
             pinned = f.path in state.pinned,
             onPin = { optionsTarget = null; vm.togglePin(f.path) },
@@ -512,6 +552,7 @@ private fun HeaderCard(
     onRecent: () -> Unit,
     onGrid: () -> Unit,
     onCompare: () -> Unit,
+    onJournal: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     GlassCard(Modifier.fillMaxWidth(), strong = true, contentPadding = 8.dp) {
@@ -564,6 +605,11 @@ private fun HeaderCard(
                         text = { Text(stringResource(if (state.gridView) R.string.menu_list else R.string.menu_grid)) },
                         leadingIcon = { Icon(Icons.TwoTone.GridView, null) },
                         onClick = { menu = false; onGrid() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.menu_journal)) },
+                        leadingIcon = { Icon(Icons.TwoTone.History, null) },
+                        onClick = { menu = false; onJournal() },
                     )
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.menu_compare)) },
@@ -741,7 +787,7 @@ private fun SelectionBar(
             GlassIconButton(onInvert, Icons.TwoTone.SwapHoriz, stringResource(R.string.action_invert))
             GlassIconButton(onCopy, Icons.TwoTone.ContentCopy, stringResource(R.string.action_copy))
             if (showCut) GlassIconButton(onCut, Icons.TwoTone.ContentCut, stringResource(R.string.action_cut))
-            if (count == 1) GlassIconButton(onRename, Icons.TwoTone.DriveFileRenameOutline, stringResource(R.string.action_rename))
+            GlassIconButton(onRename, Icons.TwoTone.DriveFileRenameOutline, stringResource(R.string.action_rename))
             GlassIconButton(onArchive, Icons.TwoTone.FolderZip, stringResource(R.string.action_archive))
             GlassIconButton(onDelete, Icons.TwoTone.Delete, stringResource(R.string.action_delete), tint = MaterialTheme.colorScheme.error)
         }
@@ -761,6 +807,9 @@ private fun FileOptionsDialog(
     tag: Int?,
     onTag: (Int?) -> Unit,
     canTag: Boolean,
+    canProtect: Boolean,
+    protectedNow: Boolean,
+    onProtect: () -> Unit,
     canPin: Boolean,
     pinned: Boolean,
     onPin: () -> Unit,
@@ -793,6 +842,7 @@ private fun FileOptionsDialog(
                 Text(stringResource(R.string.tag_title), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 20.dp, top = 8.dp))
                 TagPicker(tag, onTag)
             }
+            if (canProtect) OptionRow(Icons.TwoTone.Lock, stringResource(if (protectedNow) R.string.protect_off else R.string.protect_on), onProtect)
             if (canPin) OptionRow(Icons.TwoTone.PushPin, stringResource(if (pinned) R.string.action_unpin else R.string.action_pin), onPin)
             if (canModify) {
                 OptionRow(Icons.TwoTone.DriveFileRenameOutline, stringResource(R.string.action_rename), onRename)

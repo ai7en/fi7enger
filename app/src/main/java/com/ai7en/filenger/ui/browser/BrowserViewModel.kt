@@ -45,6 +45,7 @@ import com.ai7en.filenger.core.convert.ChdToImageConverter
 import com.ai7en.filenger.data.DiffEntry
 import com.ai7en.filenger.data.DiffKind
 import com.ai7en.filenger.data.FolderCompare
+import com.ai7en.filenger.data.OperationJournal
 import com.ai7en.filenger.data.TabView
 import com.ai7en.filenger.core.fs.VFileSystem
 import kotlinx.coroutines.Dispatchers
@@ -75,6 +76,7 @@ data class BrowserState(
     val tagFilter: Int? = null,
     val gridView: Boolean = false,
     val recent: List<String> = emptyList(),
+    val protectedDirs: Set<String> = emptySet(),
     @StringRes val message: Int? = null,
 )
 
@@ -110,6 +112,7 @@ class BrowserViewModel @Inject constructor(
     private val transfers: FileTransfers,
     private val trash: TrashManager,
     private val folderCompare: FolderCompare,
+    private val journal: OperationJournal,
     private val chdConverter: ChdToImageConverter,
     tasks: TaskManager,
     @ApplicationContext private val context: Context,
@@ -156,7 +159,8 @@ class BrowserViewModel @Inject constructor(
                         pinned = s.pinned.sorted(),
                         tags = s.tags,
                         gridView = s.gridView,
-                        recent = s.recent,
+                        recent = s.recent.filterNot { p -> isProtectedPath(p) },
+                        protectedDirs = s.protectedDirs,
                     )
                 }
             }
@@ -191,6 +195,7 @@ class BrowserViewModel @Inject constructor(
     }
 
     fun addRecent(path: String) {
+        if (isProtectedPath(path)) return
         viewModelScope.launch { settingsRepo.addRecent(path) }
     }
 
@@ -340,15 +345,104 @@ class BrowserViewModel @Inject constructor(
         }
     }
 
-    fun mkdir(name: String) = runOp { active.fs.mkdir(joinPath(_state.value.path, name)) }
+    fun mkdir(name: String) = runOp {
+        val path = joinPath(_state.value.path, name)
+        active.fs.mkdir(path)
+        journal.record(context.getString(R.string.journal_mkdir), listOf(OperationJournal.Step.Mkdir(active.fs, path)))
+    }
 
     fun delete(files: List<VFile>) = runOp {
         val toTrash = settings.useTrash && active.fs.isLocal && !active.fs.isReadOnly
-        files.forEach { if (toTrash && !trash.isInside(it.path)) trash.moveToTrash(it.path) else active.fs.delete(it) }
+        val steps = mutableListOf<OperationJournal.Step>()
+        files.forEach {
+            if (toTrash && !trash.isInside(it.path)) steps += OperationJournal.Step.Trash(trash.moveToTrash(it.path))
+            else active.fs.delete(it)
+        }
+        if (steps.isNotEmpty()) journal.record(context.getString(R.string.journal_delete, steps.size), steps)
     }
 
-    fun rename(file: VFile, newName: String) =
-        runOp { active.fs.rename(file, joinPath(parentOf(file.path), newName)) }
+    fun rename(file: VFile, newName: String) = runOp {
+        val target = joinPath(parentOf(file.path), newName)
+        active.fs.rename(file, target)
+        journal.record(context.getString(R.string.journal_rename), listOf(OperationJournal.Step.Rename(active.fs, file.path, target, file.isDir)))
+    }
+
+    /** Пакетное переименование: если новое имя совпадает со старым именем другого файла из набора, идём через временные имена. */
+    fun renameMany(pairs: List<Pair<VFile, String>>) = runOp {
+        val fs = active.fs
+        val todo = pairs.filter { it.first.name != it.second }
+        val olds = todo.map { it.first.name }.toSet()
+        val needTemp = todo.any { it.second in olds }
+        val steps = mutableListOf<OperationJournal.Step>()
+        if (needTemp) {
+            val temps = todo.mapIndexed { i, (f, _) ->
+                val tmp = joinPath(parentOf(f.path), ".fl-tmp-$i-${System.nanoTime()}")
+                fs.rename(f, tmp)
+                tmp
+            }
+            todo.forEachIndexed { i, (f, name) ->
+                val target = joinPath(parentOf(f.path), name)
+                fs.rename(f.copy(path = temps[i]), target)
+                steps += OperationJournal.Step.Rename(fs, f.path, target, f.isDir)
+            }
+        } else {
+            todo.forEach { (f, name) ->
+                val target = joinPath(parentOf(f.path), name)
+                fs.rename(f, target)
+                steps += OperationJournal.Step.Rename(fs, f.path, target, f.isDir)
+            }
+        }
+        journal.record(context.getString(R.string.journal_rename_many, steps.size), steps)
+        _state.update { it.copy(selected = emptySet()) }
+    }
+
+    // ---------- журнал операций ----------
+    val journalEntries: StateFlow<List<OperationJournal.Entry>> = journal.entries
+    val undoBar: StateFlow<OperationJournal.Entry?> = journal.bar
+
+    fun dismissUndoBar(id: Long) = journal.dismissBar(id)
+
+    fun undo(id: Long) {
+        viewModelScope.launch {
+            runCatching { journal.undo(id) }
+                .onFailure { e -> _state.update { it.copy(dialogError = e.message ?: e.toString()) } }
+            refresh()
+        }
+    }
+
+    // ---------- защищённые папки (доступ внутри приложения, без шифрования) ----------
+    private val unlocked = mutableSetOf<String>()
+
+    private fun protectedRoot(path: String): String? =
+        settings.protectedDirs.firstOrNull { path == it || path.startsWith("$it/") }
+
+    private fun isProtectedPath(path: String) = protectedRoot(path) != null
+
+    /** Нужно ли подтверждение, чтобы войти в папку [path] (только локальная память). */
+    fun needsUnlock(path: String): Boolean {
+        if (!active.fs.isLocal) return false
+        val root = protectedRoot(path) ?: return false
+        return root !in unlocked
+    }
+
+    fun unlock(path: String) {
+        protectedRoot(path)?.let { unlocked += it }
+    }
+
+    fun setProtected(path: String, on: Boolean) {
+        viewModelScope.launch {
+            settingsRepo.setProtected(path, on)
+            if (!on) unlocked -= path
+        }
+    }
+
+    /** Приложение ушло в фон: снова закрываем папки и выводим из защищённой, если находились внутри. */
+    fun relock() {
+        unlocked.clear()
+        val here = _state.value.path
+        val root = protectedRoot(here)
+        if (root != null && active.fs.isLocal) load(parentOf(root))
+    }
 
     fun extract(file: VFile) {
         if (!active.fs.isLocal) return _state.update { it.copy(message = R.string.files_local_only) }
@@ -403,8 +497,8 @@ class BrowserViewModel @Inject constructor(
                     val dir = queue.removeFirst()
                     val children = runCatching { fs.list(dir) }.getOrDefault(emptyList())
                     for (c in children) {
-                        if (c.isDir && !trash.isInside(c.path)) queue.add(c.path)
-                        if (matches(c, q, filter)) found += c
+                        if (c.isDir && !trash.isInside(c.path) && !isProtectedPath(c.path)) queue.add(c.path)
+                        if (!isProtectedPath(c.path) && matches(c, q, filter)) found += c
                         if (found.size >= SEARCH_LIMIT) break
                     }
                     val now = System.currentTimeMillis()
@@ -489,6 +583,7 @@ class BrowserViewModel @Inject constructor(
                         ensureActive()
                         val dir = stack.removeLast()
                         for (c in runCatching { fs.list(dir) }.getOrDefault(emptyList())) {
+                            if (isProtectedPath(c.path)) continue
                             if (c.isDir) stack.add(c.path)
                             else if (c.size > 0) {
                                 bySize.getOrPut(c.size) { mutableListOf() } += c

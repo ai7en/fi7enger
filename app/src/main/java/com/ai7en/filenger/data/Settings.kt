@@ -57,6 +57,8 @@ data class AppSettings(
     val tags: Map<String, Int> = emptyMap(),
     val recent: List<String> = emptyList(),
     val gridView: Boolean = false,
+    /** Папки, закрытые биометрией внутри приложения (файлы не шифруются). */
+    val protectedDirs: Set<String> = emptySet(),
 )
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
@@ -89,6 +91,7 @@ class SettingsRepository @Inject constructor(
         val tags = stringSetPreferencesKey("tags")
         val recent = stringPreferencesKey("recent")
         val gridView = booleanPreferencesKey("grid_view")
+        val protectedDirs = stringSetPreferencesKey("protected_dirs")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
@@ -117,6 +120,7 @@ class SettingsRepository @Inject constructor(
             }.toMap(),
             recent = (p[Keys.recent] ?: "").split('\n').filter { it.isNotEmpty() },
             gridView = p[Keys.gridView] ?: false,
+            protectedDirs = p[Keys.protectedDirs] ?: emptySet(),
         )
     }
 
@@ -206,6 +210,13 @@ class SettingsRepository @Inject constructor(
 
     suspend fun clearRecent() {
         context.dataStore.edit { it.remove(Keys.recent) }
+    }
+
+    suspend fun setProtected(path: String, on: Boolean) {
+        context.dataStore.edit {
+            val cur = it[Keys.protectedDirs] ?: emptySet()
+            it[Keys.protectedDirs] = if (on) cur + path else cur - path
+        }
     }
 
     suspend fun setGridView(value: Boolean) {

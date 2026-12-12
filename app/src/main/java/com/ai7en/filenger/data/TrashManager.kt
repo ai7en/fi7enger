@@ -28,7 +28,8 @@ class TrashManager @Inject constructor() {
 
     fun isInside(path: String): Boolean = path == root.path || path.startsWith(root.path + "/")
 
-    suspend fun moveToTrash(path: String) = withContext(Dispatchers.IO) {
+    /** Возвращает id записи корзины (нужен для отмены удаления). */
+    suspend fun moveToTrash(path: String): String = withContext(Dispatchers.IO) {
         val src = File(path)
         if (!src.exists()) throw IOException("Not found: $path")
         val entry = File(root, UUID.randomUUID().toString())
@@ -40,6 +41,7 @@ class TrashManager @Inject constructor() {
             if (!src.deleteRecursively()) throw IOException("Cannot delete ${src.name}")
         }
         File(entry, "origin.txt").writeText(src.absolutePath + "\n" + System.currentTimeMillis())
+        entry.name
     }
 
     suspend fun list(): List<TrashItem> = withContext(Dispatchers.IO) {

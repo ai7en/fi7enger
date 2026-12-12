@@ -250,4 +250,26 @@
     <string name="action_browse_disc">Browse contents</string>
     <string name="browse_chd_warn">CHD is extracted to a temporary folder, which takes time and space.</string>
     <string name="browse_unsupported">This image cannot be browsed (ISO 9660 data only)</string>
+    <string name="journal_move">Moved: %1$d</string>
+    <string name="journal_rename">Renamed</string>
+    <string name="journal_rename_many">Renamed: %1$d</string>
+    <string name="journal_mkdir">Folder created</string>
+    <string name="journal_delete">Moved to trash: %1$d</string>
+    <string name="journal_undo">Undo</string>
+    <string name="journal_undone">Undone</string>
+    <string name="menu_journal">Operation journal</string>
+    <string name="journal_title">Operation journal</string>
+    <string name="journal_empty">No reversible operations yet. The journal lasts until the app is closed.</string>
+    <string name="batch_title">Batch rename</string>
+    <string name="batch_pattern">Name pattern</string>
+    <string name="batch_find">Find</string>
+    <string name="batch_replace">Replace with</string>
+    <string name="batch_hint">{name} - name, {ext} - extension, {n} - number, {date} - modified date</string>
+    <string name="batch_apply">Rename</string>
+    <string name="batch_conflict">Name conflicts found</string>
+    <string name="protect_on">Protect folder</string>
+    <string name="protect_off">Remove protection</string>
+    <string name="protect_confirm">The folder will be locked with biometrics or the screen lock inside Filenger and hidden from search and duplicates. Files are NOT encrypted: other apps and a computer over USB can still see them.</string>
+    <string name="protect_need_lock">Turn on a screen lock or biometrics in the phone settings</string>
+    <string name="protect_prompt">Confirm access to the protected folder</string>
 </resources>

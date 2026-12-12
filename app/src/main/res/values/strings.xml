@@ -250,4 +250,26 @@
     <string name="action_browse_disc">Посмотреть содержимое</string>
     <string name="browse_chd_warn">CHD распаковывается во временную папку, это может занять время и место.</string>
     <string name="browse_unsupported">Этот образ нельзя просмотреть (поддерживаются данные ISO 9660)</string>
+    <string name="journal_move">Перемещено: %1$d</string>
+    <string name="journal_rename">Переименовано</string>
+    <string name="journal_rename_many">Переименовано: %1$d</string>
+    <string name="journal_mkdir">Создана папка</string>
+    <string name="journal_delete">В корзину: %1$d</string>
+    <string name="journal_undo">Отменить</string>
+    <string name="journal_undone">Отменено</string>
+    <string name="menu_journal">Журнал операций</string>
+    <string name="journal_title">Журнал операций</string>
+    <string name="journal_empty">Пока нет обратимых операций. Журнал живёт до закрытия приложения.</string>
+    <string name="batch_title">Пакетное переименование</string>
+    <string name="batch_pattern">Шаблон имени</string>
+    <string name="batch_find">Найти</string>
+    <string name="batch_replace">Заменить на</string>
+    <string name="batch_hint">{name} — имя, {ext} — расширение, {n} — номер, {date} — дата изменения</string>
+    <string name="batch_apply">Переименовать</string>
+    <string name="batch_conflict">Есть конфликты имён</string>
+    <string name="protect_on">Защитить папку</string>
+    <string name="protect_off">Снять защиту</string>
+    <string name="protect_confirm">Папка будет закрыта биометрией или кодом экрана внутри Filenger и скрыта из поиска и дубликатов. Файлы при этом не шифруются: другие приложения и компьютер по USB их увидят.</string>
+    <string name="protect_need_lock">Включите блокировку экрана или биометрию в настройках телефона</string>
+    <string name="protect_prompt">Подтвердите доступ к защищённой папке</string>
 </resources>

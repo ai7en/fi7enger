@@ -21,6 +21,7 @@ data class Clip(val fs: VFileSystem, val files: List<VFile>, val move: Boolean)
 @Singleton
 class FileTransfers @Inject constructor(
     private val tasks: TaskManager,
+    private val journal: OperationJournal,
     @ApplicationContext private val context: Context,
 ) {
     private val _clip = MutableStateFlow<Clip?>(null)
@@ -51,6 +52,7 @@ class FileTransfers @Inject constructor(
         detail(context.getString(R.string.task_scanning))
         val total = clip.files.sumOf { size(it) }.coerceAtLeast(1)
         var done = 0L
+        val undoSteps = mutableListOf<OperationJournal.Step>()
 
         suspend fun copyFile(f: VFile, target: String) {
             val sameConnection = src === dest && !dest.isLocal
@@ -91,6 +93,7 @@ class FileTransfers @Inject constructor(
             }
         }
 
+        try {
         for (f in clip.files) {
             ctx.ensureActive()
             val base = f.path.trimEnd('/')
@@ -102,10 +105,17 @@ class FileTransfers @Inject constructor(
             val target = joinPath(dir, name)
             if (clip.move && src === dest && dest.isLocal && name == f.name) {
                 // Внутри одной локальной памяти перемещение — это переименование, копировать не нужно.
-                runCatching { dest.rename(f, target) }.onSuccess { done += size(f); continue }
+                runCatching { dest.rename(f, target) }.onSuccess {
+                    undoSteps += OperationJournal.Step.Rename(dest, f.path, target, f.isDir)
+                    done += size(f)
+                    continue
+                }
             }
             copyTree(f, target)
             if (clip.move) src.delete(f)
+        }
+        } finally {
+            if (undoSteps.isNotEmpty()) journal.record(context.getString(R.string.journal_move, undoSteps.size), undoSteps)
         }
     }
 
