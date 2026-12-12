@@ -61,10 +61,11 @@ fun SearchDialog(vm: BrowserViewModel, onDismiss: () -> Unit) {
     val state by vm.searchState.collectAsStateWithLifecycle()
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(SearchFilter.All) }
+    var inContent by remember { mutableStateOf(false) }
 
-    LaunchedEffect(query, filter) {
+    LaunchedEffect(query, filter, inContent) {
         delay(300)
-        vm.search(query, filter)
+        vm.search(query, filter, inContent)
     }
     DisposableEffect(Unit) { onDispose { vm.cancelSearch() } }
 
@@ -78,6 +79,7 @@ fun SearchDialog(vm: BrowserViewModel, onDismiss: () -> Unit) {
                 label = stringResource(R.string.search_hint),
             )
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GlassChip(inContent, { inContent = !inContent }, stringResource(R.string.search_in_content))
                 SearchFilter.entries.forEach {
                     GlassChip(filter == it, { filter = it }, stringResource(filterLabel(it)))
                 }

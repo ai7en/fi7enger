@@ -116,6 +116,7 @@ class BrowserViewModel @Inject constructor(
     private val trash: TrashManager,
     private val folderCompare: FolderCompare,
     private val journal: OperationJournal,
+    private val converterRegistry: com.ai7en.filenger.core.convert.ConverterRegistry,
     private val chdConverter: ChdToImageConverter,
     tasks: TaskManager,
     @ApplicationContext private val context: Context,
@@ -495,12 +496,58 @@ class BrowserViewModel @Inject constructor(
 
     fun goTo(path: String) = load(path)
 
+    /** Конвертеры, подходящие сразу для всех выбранных файлов (одинаковое расширение, локальная память). */
+    fun batchConverters(): List<com.ai7en.filenger.core.convert.Converter> {
+        val files = selectedFiles()
+        if (files.size < 2 || !active.fs.isLocal || files.any { it.isDir }) return emptyList()
+        val ext = files.map { it.extension() }.distinct().singleOrNull() ?: return emptyList()
+        return converterRegistry.forExtension(ext)
+    }
+
+    /** Пакетная конвертация одной фоновой задачей: файлы по очереди, в конце — сводка экономии места. */
+    fun convertBatch(files: List<VFile>, converter: com.ai7en.filenger.core.convert.Converter) {
+        if (!converter.available) return
+        tasks.submit(context.getString(R.string.task_convert_batch, files.size)) {
+            var before = 0L
+            var after = 0L
+            var failed = 0
+            files.forEachIndexed { i, f ->
+                val input = File(f.path)
+                var out = File(input.parentFile, input.nameWithoutExtension + "." + converter.outputExtension)
+                var n = 1
+                while (out.exists()) out = File(input.parentFile, input.nameWithoutExtension + " ($n)." + converter.outputExtension).also { n++ }
+                detail("${i + 1}/${files.size}: ${input.name}")
+                try {
+                    converter.convert(input, out) { p -> progress((i + p) / files.size) }
+                    before += input.length()
+                    after += out.length()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    out.delete()
+                    throw e
+                } catch (e: Throwable) {
+                    out.delete()
+                    failed++
+                }
+            }
+            if (failed == files.size) throw java.io.IOException(context.getString(R.string.batch_conv_all_failed))
+            val saved = before - after
+            detail(context.getString(R.string.batch_conv_summary, files.size - failed, failed, if (saved >= 0) formatBytesShort(saved) else "-" + formatBytesShort(-saved)))
+        }
+        _state.update { it.copy(selected = emptySet()) }
+    }
+
+    private fun formatBytesShort(b: Long): String = when {
+        b >= 1L shl 30 -> "%.2f GB".format(b / (1L shl 30).toDouble())
+        b >= 1L shl 20 -> "%.1f MB".format(b / (1L shl 20).toDouble())
+        else -> "%d KB".format(b / 1024)
+    }
+
     fun cancelSearch() {
         searchJob?.cancel()
         _search.value = SearchState()
     }
 
-    fun search(query: String, filter: SearchFilter) {
+    fun search(query: String, filter: SearchFilter, inContent: Boolean = false) {
         searchJob?.cancel()
         val q = query.trim()
         if (q.isEmpty() && filter == SearchFilter.All) {
@@ -521,7 +568,9 @@ class BrowserViewModel @Inject constructor(
                     val children = runCatching { fs.list(dir) }.getOrDefault(emptyList())
                     for (c in children) {
                         if (c.isDir && !trash.isInside(c.path) && !isProtectedPath(c.path)) queue.add(c.path)
-                        if (!isProtectedPath(c.path) && matches(c, q, filter)) found += c
+                        if (isProtectedPath(c.path)) continue
+                        if (matches(c, q, filter)) found += c
+                        else if (inContent && q.isNotEmpty() && !c.isDir && fs.isLocal && filterAllows(c, filter) && contentMatches(c, q)) found += c
                         if (found.size >= SEARCH_LIMIT) break
                     }
                     val now = System.currentTimeMillis()
@@ -534,6 +583,22 @@ class BrowserViewModel @Inject constructor(
                 _search.update { it.copy(running = false, results = found.toList(), truncated = found.size >= SEARCH_LIMIT) }
             }
         }
+    }
+
+    private fun filterAllows(f: VFile, filter: SearchFilter) = filter == SearchFilter.All || filter == SearchFilter.Documents
+
+    /** Ищет строку внутри текстового файла (до 2 МБ); двоичные файлы пропускаются. */
+    private suspend fun contentMatches(f: VFile, q: String): Boolean = withContext(Dispatchers.IO) {
+        if (f.kind() != FileKind.Text || f.size > 2L * 1024 * 1024) return@withContext false
+        runCatching {
+            File(f.path).bufferedReader().use { r ->
+                val head = CharArray(512)
+                val n = r.read(head)
+                if (n <= 0 || head.take(n).any { it == '\u0000' }) return@use false
+                if (String(head, 0, n).contains(q, ignoreCase = true)) return@use true
+                r.lineSequence().any { it.contains(q, ignoreCase = true) }
+            }
+        }.getOrDefault(false)
     }
 
     private fun matches(f: VFile, q: String, filter: SearchFilter): Boolean {

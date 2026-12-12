@@ -319,4 +319,9 @@
     <string name="trash_never">Никогда</string>
     <string name="trash_days">%1$d дн.</string>
     <string name="trash_size">Занято в корзине: %1$s</string>
+    <string name="search_in_content">В содержимом</string>
+    <string name="task_convert_batch">Конвертация: файлов %1$d</string>
+    <string name="batch_conv_title">Конвертировать файлов: %1$d</string>
+    <string name="batch_conv_summary">Готово: %1$d, ошибок: %2$d, сэкономлено %3$s</string>
+    <string name="batch_conv_all_failed">Не удалось конвертировать ни один файл</string>
 </resources>

@@ -319,4 +319,9 @@
     <string name="trash_never">Never</string>
     <string name="trash_days">%1$d d</string>
     <string name="trash_size">Trash size: %1$s</string>
+    <string name="search_in_content">In contents</string>
+    <string name="task_convert_batch">Converting %1$d files</string>
+    <string name="batch_conv_title">Convert %1$d files</string>
+    <string name="batch_conv_summary">Done: %1$d, failed: %2$d, saved %3$s</string>
+    <string name="batch_conv_all_failed">No file could be converted</string>
 </resources>

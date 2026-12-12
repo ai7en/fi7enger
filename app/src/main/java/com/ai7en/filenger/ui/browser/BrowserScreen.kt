@@ -53,6 +53,7 @@ import androidx.compose.material.icons.twotone.Category
 import androidx.compose.material.icons.twotone.SortByAlpha
 import androidx.compose.material.icons.twotone.Share
 import androidx.compose.material.icons.twotone.Info
+import androidx.compose.material.icons.twotone.Transform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.twotone.NoteAdd
 import com.ai7en.filenger.ui.components.GlassMenuItem
@@ -315,6 +316,27 @@ fun BrowserScreen(
     var showSearch by remember { mutableStateOf(false) }
     var showRecent by remember { mutableStateOf(false) }
     var showCompare by remember { mutableStateOf(false) }
+    var showBatchConvert by remember { mutableStateOf(false) }
+    if (showBatchConvert) {
+        val files = vm.selectedFiles()
+        val options = vm.batchConverters()
+        GlassAlertDialog(
+            onDismissRequest = { showBatchConvert = false },
+            title = { Text(stringResource(R.string.batch_conv_title, files.size)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    options.forEach { c ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(c.labelRes), Modifier.weight(1f))
+                            GlassButton({ showBatchConvert = false; requestNotifications(); vm.convertBatch(files, c) }, enabled = c.available) { Text(stringResource(R.string.action_convert)) }
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { GlassTextButton({ showBatchConvert = false }) { Text(stringResource(R.string.action_close)) } },
+        )
+    }
     var propsTarget by remember { mutableStateOf<VFile?>(null) }
     propsTarget?.let { PropertiesDialog(it, vm.resolveLocalOrNull(it)) { propsTarget = null } }
     if (showCompare) CompareDialog(vm) { showCompare = false }
@@ -466,6 +488,7 @@ fun BrowserScreen(
                         showCut = !state.readOnly,
                         onSelectAll = vm::selectAll,
                         onInvert = vm::invertSelection,
+                        onConvert = if (vm.batchConverters().isNotEmpty()) ({ showBatchConvert = true }) else null,
                         onShare = {
                             scope.launch {
                                 runCatching { vm.selectedFiles().filter { !it.isDir }.map { vm.resolveLocal(it) } }
@@ -871,6 +894,7 @@ private fun SelectionBar(
     showCut: Boolean,
     onSelectAll: () -> Unit,
     onInvert: () -> Unit,
+    onConvert: (() -> Unit)?,
     onShare: () -> Unit,
     onRename: () -> Unit,
     onArchive: () -> Unit,
@@ -882,6 +906,7 @@ private fun SelectionBar(
             GlassIconButton(onInvert, Icons.TwoTone.SwapHoriz, stringResource(R.string.action_invert))
             GlassIconButton(onCopy, Icons.TwoTone.ContentCopy, stringResource(R.string.action_copy))
             if (showCut) GlassIconButton(onCut, Icons.TwoTone.ContentCut, stringResource(R.string.action_cut))
+            if (onConvert != null) GlassIconButton(onConvert, Icons.TwoTone.Transform, stringResource(R.string.action_convert))
             GlassIconButton(onShare, Icons.TwoTone.Share, stringResource(R.string.action_share))
             GlassIconButton(onRename, Icons.TwoTone.DriveFileRenameOutline, stringResource(R.string.action_rename))
             GlassIconButton(onArchive, Icons.TwoTone.FolderZip, stringResource(R.string.action_archive))
