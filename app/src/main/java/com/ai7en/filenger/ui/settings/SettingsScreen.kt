@@ -142,6 +142,14 @@ private fun accentLabel(id: AccentId) = when (id) {
 
 @Composable
 fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
+    // Карточки настроек размывают фон при каждой прокрутке; размытие в меньшем разрешении заметно дешевле.
+    androidx.compose.runtime.CompositionLocalProvider(
+        dev.chrisbanes.haze.LocalHazePerformanceMode provides dev.chrisbanes.haze.HazePerformanceMode.Performance,
+    ) { SettingsContent(vm) }
+}
+
+@Composable
+private fun SettingsContent(vm: SettingsViewModel) {
     val ctx = LocalContext.current
     val settings by vm.settings.collectAsStateWithLifecycle()
     val dynamicAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
