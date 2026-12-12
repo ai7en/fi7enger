@@ -154,7 +154,7 @@ fun GlassIconButton(
                 .then(if (outlined) Modifier else Modifier.background(com.ai7en.filenger.ui.theme.fillBrush(glass.fillStrong, glass.fill)))
                 .border(
                     if (outlined) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.8f))
-                    else BorderStroke(1.dp, Brush.linearGradient(listOf(glass.strokeBright, glass.stroke))),
+                    else BorderStroke(1.dp, glassEdge()),
                     inner,
                 ),
             contentAlignment = Alignment.Center,
@@ -215,7 +215,7 @@ fun GlassSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: 
                     if (checked) accent
                     else com.ai7en.filenger.ui.theme.fillBrush(glass.fillStrong, glass.fill),
                 )
-                .border(BorderStroke(1.dp, Brush.linearGradient(listOf(glass.strokeBright, glass.stroke))), CircleShape),
+                .border(BorderStroke(1.dp, glassEdge()), CircleShape),
             contentAlignment = Alignment.CenterStart,
         ) {
             Box(
@@ -299,7 +299,7 @@ fun GlassTextButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled:
             .alpha(if (enabled) 1f else 0.4f)
             .clip(shape)
             .background(glass.fill)
-            .border(BorderStroke(1.dp, Brush.linearGradient(listOf(glass.strokeBright, glass.stroke))), shape)
+            .border(BorderStroke(1.dp, glassEdge()), shape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
@@ -325,7 +325,7 @@ fun GlassChip(selected: Boolean, onClick: () -> Unit, label: String, modifier: M
             .padding(vertical = 4.dp)
             .clip(shape)
             .background(bg)
-            .border(BorderStroke(1.dp, Brush.linearGradient(listOf(glass.strokeBright, glass.stroke))), shape)
+            .border(BorderStroke(1.dp, glassEdge()), shape)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
@@ -358,7 +358,7 @@ fun GlassDropdownMenu(
                 ),
                 shape,
             )
-            .border(BorderStroke(1.dp, Brush.linearGradient(listOf(glass.strokeBright, glass.stroke))), shape),
+            .border(BorderStroke(1.dp, glassEdge()), shape),
         offset = DpOffset(0.dp, 4.dp),
         shape = shape,
         containerColor = Color.Transparent,
@@ -419,7 +419,7 @@ fun GlassSegmented(options: List<String>, selectedIndex: Int, onSelect: (Int) ->
             .fillMaxWidth()
             .clip(CircleShape)
             .background(glass.fill)
-            .border(BorderStroke(1.dp, Brush.linearGradient(listOf(glass.strokeBright, glass.stroke))), CircleShape)
+            .border(BorderStroke(1.dp, glassEdge()), CircleShape)
             .padding(4.dp),
     ) {
         val segment = maxWidth / options.size

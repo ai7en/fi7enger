@@ -64,7 +64,7 @@ fun GlassDialog(onDismissRequest: () -> Unit, content: @Composable ColumnScope.(
                         center = Offset(size.width * 0.1f, 0f),
                     )
                 }
-                .border(BorderStroke(1.dp, Brush.linearGradient(listOf(glass.strokeBright, glass.stroke))), shape),
+                .border(BorderStroke(1.dp, glassEdge()), shape),
             content = content,
         )
     }

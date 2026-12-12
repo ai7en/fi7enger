@@ -64,6 +64,15 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 
 /** Общее состояние Haze: всё, что помечено [glassSource], размывается за карточками. */
+/** Контур стеклянных элементов: на светлой теме белый блик невидим, поэтому контур там ровный. */
+@Composable
+fun glassEdge(): Brush {
+    val glass = LocalGlass.current
+    val light = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    return if (light && glass.design != DesignStyle.SoftClay) Brush.linearGradient(listOf(glass.stroke.copy(alpha = glass.stroke.alpha * 0.75f), glass.stroke))
+    else Brush.linearGradient(listOf(glass.strokeBright, glass.stroke))
+}
+
 val LocalHazeState = staticCompositionLocalOf<HazeState?> { null }
 
 private val blurSupported get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
