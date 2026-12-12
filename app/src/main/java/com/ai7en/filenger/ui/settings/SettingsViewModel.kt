@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
+import androidx.glance.appwidget.updateAll
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -145,6 +147,13 @@ class SettingsViewModel @Inject constructor(
     fun setTrashDays(days: Int) { viewModelScope.launch { repo.setTrashDays(days) } }
 
     init {
+        // Виджет повторяет тему приложения: перерисовываем его при смене оформления.
+        viewModelScope.launch {
+            settings.map { listOf(it.themeMode, it.palette, it.designStyle, it.accent, it.customPaletteId, it.darkFromHour, it.darkToHour) }
+                .distinctUntilChanged().drop(1).collect {
+                    runCatching { com.ai7en.filenger.widget.StorageWidget().updateAll(context) }
+                }
+        }
         // Автоочистка корзины при запуске и при смене срока.
         viewModelScope.launch {
             settings.map { it.trashDays }.distinctUntilChanged().collect { d ->

@@ -344,4 +344,5 @@
     <string name="thumbs_body">Ready-made photo and video previews are kept on the device so folders open faster. Old ones are removed automatically above 256 MB.</string>
     <string name="thumbs_size">Used: %1$s</string>
     <string name="thumbs_clear">Clear cache</string>
+    <string name="widget_hint">Pin folders in the app and they will appear here.</string>
 </resources>

@@ -344,4 +344,5 @@
     <string name="thumbs_body">Готовые превью фото и видео хранятся на устройстве, поэтому папки открываются быстрее. Лишнее удаляется само, когда кеш больше 256 МБ.</string>
     <string name="thumbs_size">Занято: %1$s</string>
     <string name="thumbs_clear">Очистить кеш</string>
+    <string name="widget_hint">Закрепите папки в приложении, и они появятся здесь.</string>
 </resources>
