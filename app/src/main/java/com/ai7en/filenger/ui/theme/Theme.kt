@@ -103,6 +103,15 @@ fun resolveDark(settings: AppSettings): Boolean {
 }
 
 val LocalFlatAccent = staticCompositionLocalOf { false }
+
+/** Включены ли градиенты (фон-пятна, заливки карточек, значки). */
+val LocalGradients = staticCompositionLocalOf { true }
+
+/** Заливка из двух цветов: градиент или однотонная, если градиенты выключены. */
+@Composable
+fun fillBrush(from: Color, to: Color): androidx.compose.ui.graphics.Brush =
+    if (LocalGradients.current) androidx.compose.ui.graphics.Brush.linearGradient(listOf(from, to))
+    else androidx.compose.ui.graphics.SolidColor(from)
 val LocalIconSet = staticCompositionLocalOf { IconSet.Duotone }
 val LocalButtonStyle = staticCompositionLocalOf { ButtonStyle.Capsule }
 
@@ -188,7 +197,8 @@ fun FilengerTheme(settings: AppSettings, content: @Composable () -> Unit) {
         else tinted.copy(background = lerp(Color(0xFFE3E7F1), tinted.primary, 0.10f), surface = lerp(Color(0xFFEDF0F8), tinted.primary, 0.12f))
     } else tinted
     CompositionLocalProvider(
-        LocalFlatAccent provides (accent != null),
+        LocalFlatAccent provides (accent != null || !settings.gradients),
+        LocalGradients provides settings.gradients,
         LocalSimpleGlass provides settings.simpleGlass,
         LocalGlassTint provides settings.glassTint,
         LocalIconSet provides settings.iconSet,

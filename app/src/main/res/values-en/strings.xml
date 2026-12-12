@@ -287,4 +287,15 @@
     <string name="custom_error">Could not read the image</string>
     <string name="custom_delete_confirm">Delete theme "%1$s"?</string>
     <string name="custom_from_image">From image</string>
+    <string name="settings_gradients">Gradients</string>
+    <string name="settings_gradients_body">Turn off for solid backgrounds, buttons, cards and icons</string>
+    <string name="receive_title">Save files</string>
+    <string name="receive_body">Files received: %1$d. Choose a folder to save them to.</string>
+    <string name="receive_here">Save here</string>
+    <string name="receive_done">Saved: %1$d</string>
+    <string name="receive_failed">Could not save: %1$s</string>
+    <string name="receive_pick">Folder</string>
+    <string name="receive_label">Save to Filenger</string>
+    <string name="receive_text_name">Text.txt</string>
+    <string name="receive_need_access">Open Filenger first and allow access to all files</string>
 </resources>

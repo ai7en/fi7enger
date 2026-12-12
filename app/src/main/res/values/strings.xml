@@ -287,4 +287,15 @@
     <string name="custom_error">Не удалось прочитать картинку</string>
     <string name="custom_delete_confirm">Удалить тему «%1$s»?</string>
     <string name="custom_from_image">Из картинки</string>
+    <string name="settings_gradients">Градиенты</string>
+    <string name="settings_gradients_body">Выключите, чтобы фон, кнопки, карточки и значки были однотонными</string>
+    <string name="receive_title">Сохранить файлы</string>
+    <string name="receive_body">Получено файлов: %1$d. Выберите папку для сохранения.</string>
+    <string name="receive_here">Сохранить сюда</string>
+    <string name="receive_done">Сохранено: %1$d</string>
+    <string name="receive_failed">Не удалось сохранить: %1$s</string>
+    <string name="receive_pick">Папка</string>
+    <string name="receive_label">Сохранить в Filenger</string>
+    <string name="receive_text_name">Текст.txt</string>
+    <string name="receive_need_access">Сначала откройте Filenger и разрешите доступ ко всем файлам</string>
 </resources>

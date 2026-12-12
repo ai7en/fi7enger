@@ -314,6 +314,16 @@ fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
         GlassCard(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.settings_gradients), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.settings_gradients_body), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                GlassSwitch(settings.gradients, { vm.setGradients(it) })
+            }
+        }
+
+        GlassCard(Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.settings_simple_glass), style = MaterialTheme.typography.titleMedium)
                     Text(stringResource(R.string.settings_simple_glass_body), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

@@ -151,7 +151,7 @@ fun GlassIconButton(
             Modifier
                 .size(38.dp)
                 .clip(inner)
-                .then(if (outlined) Modifier else Modifier.background(Brush.linearGradient(listOf(glass.fillStrong, glass.fill))))
+                .then(if (outlined) Modifier else Modifier.background(com.ai7en.filenger.ui.theme.fillBrush(glass.fillStrong, glass.fill)))
                 .border(
                     if (outlined) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.8f))
                     else BorderStroke(1.dp, Brush.linearGradient(listOf(glass.strokeBright, glass.stroke))),
@@ -176,7 +176,7 @@ fun GlassIconTile(icon: ImageVector, tint: Color, modifier: Modifier = Modifier,
         modifier
             .size(size)
             .clip(shape)
-            .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.30f), tint.copy(alpha = 0.10f))))
+            .background(com.ai7en.filenger.ui.theme.fillBrush(tint.copy(alpha = 0.30f), tint.copy(alpha = 0.10f)))
             .border(BorderStroke(1.dp, Brush.linearGradient(listOf(tint.copy(alpha = 0.55f), tint.copy(alpha = 0.12f)))), shape),
         contentAlignment = Alignment.Center,
     ) {
@@ -213,7 +213,7 @@ fun GlassSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: 
                 .clip(CircleShape)
                 .background(
                     if (checked) accent
-                    else Brush.horizontalGradient(listOf(glass.fillStrong, glass.fill)),
+                    else com.ai7en.filenger.ui.theme.fillBrush(glass.fillStrong, glass.fill),
                 )
                 .border(BorderStroke(1.dp, Brush.linearGradient(listOf(glass.strokeBright, glass.stroke))), CircleShape),
             contentAlignment = Alignment.CenterStart,
@@ -233,6 +233,10 @@ fun GlassSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: 
 /** Иконка с диагональной градиентной заливкой (двухтоновый значок в общей палитре). */
 @Composable
 fun GradientIcon(icon: ImageVector, contentDescription: String?, modifier: Modifier = Modifier, from: Color, to: Color, flat: Color = to) {
+    if (!com.ai7en.filenger.ui.theme.LocalGradients.current) {
+        Icon(icon, contentDescription, modifier, tint = flat)
+        return
+    }
     Icon(
         icon,
         contentDescription,

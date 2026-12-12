@@ -101,7 +101,8 @@ private fun DrawScope.blob(color: Color, center: Offset, radius: Float, boost: F
 fun GlassBackground(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val glass = LocalGlass.current
     val hazeState = rememberHazeState()
-    val base = MaterialTheme.colorScheme.background
+    val gradients = com.ai7en.filenger.ui.theme.LocalGradients.current
+    val base = MaterialTheme.colorScheme.background.let { if (gradients) it else androidx.compose.ui.graphics.lerp(it, glass.blobs[0], 0.10f) }
     CompositionLocalProvider(LocalHazeState provides hazeState) {
         Box(modifier.fillMaxSize()) {
             Box(
@@ -118,9 +119,11 @@ fun GlassBackground(modifier: Modifier = Modifier, content: @Composable BoxScope
                                 DesignStyle.SoftClay -> 0.35f
                                 else -> 1f
                             }
-                            blob(glass.blobs[0], Offset(w * 0.08f, h * 0.10f), w * 0.95f, boost)
-                            blob(glass.blobs[1], Offset(w * 0.98f, h * 0.45f), w * 0.85f, boost)
-                            blob(glass.blobs[2], Offset(w * 0.05f, h * 0.92f), w * 0.95f, boost)
+                            if (gradients) {
+                                blob(glass.blobs[0], Offset(w * 0.08f, h * 0.10f), w * 0.95f, boost)
+                                blob(glass.blobs[1], Offset(w * 0.98f, h * 0.45f), w * 0.85f, boost)
+                                blob(glass.blobs[2], Offset(w * 0.05f, h * 0.92f), w * 0.95f, boost)
+                            }
                         }
                     },
             )
@@ -173,8 +176,8 @@ fun GlassCard(
     }.clip(shape)
     m = when {
         clay -> m.background(
-            if (highlight) Brush.linearGradient(listOf(androidx.compose.ui.graphics.lerp(glass.fill, Color.Black, 0.35f), glass.fill))
-            else Brush.linearGradient(listOf(glass.fillStrong, glass.fill)),
+            if (highlight) com.ai7en.filenger.ui.theme.fillBrush(androidx.compose.ui.graphics.lerp(glass.fill, Color.Black, 0.35f), glass.fill)
+            else com.ai7en.filenger.ui.theme.fillBrush(glass.fillStrong, glass.fill),
         )
         // Liquid Glass на Haze 2: настоящее преломление фона, блики и хроматическая аберрация на краях.
         useBlur && hazeState != null && liquid -> m.hazeGlass(

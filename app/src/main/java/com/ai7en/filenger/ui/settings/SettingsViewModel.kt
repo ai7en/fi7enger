@@ -103,6 +103,7 @@ class SettingsViewModel @Inject constructor(
     fun setPalette(palette: PaletteId) { viewModelScope.launch { repo.setPalette(palette) } }
 
     fun setUseTrash(value: Boolean) { viewModelScope.launch { repo.setUseTrash(value) } }
+    fun setGradients(value: Boolean) { viewModelScope.launch { repo.setGradients(value) } }
     fun setSimpleGlass(value: Boolean) { viewModelScope.launch { repo.setSimpleGlass(value) } }
     fun setGlassTint(value: Float) { viewModelScope.launch { repo.setGlassTint(value) } }
     fun setDarkHours(from: Int, to: Int) { viewModelScope.launch { repo.setDarkHours(from, to) } }

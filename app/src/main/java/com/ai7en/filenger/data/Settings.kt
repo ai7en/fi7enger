@@ -52,6 +52,8 @@ data class AppSettings(
     val iconSet: IconSet = IconSet.Duotone,
     val buttonStyle: ButtonStyle = ButtonStyle.Capsule,
     val simpleGlass: Boolean = false,
+    /** false — без градиентов: однотонный фон, заливки и значки. */
+    val gradients: Boolean = true,
     val glassTint: Float = 0.34f,
     val darkFromHour: Int = 20,
     val darkToHour: Int = 7,
@@ -89,6 +91,7 @@ class SettingsRepository @Inject constructor(
         val iconSet = stringPreferencesKey("icon_set")
         val buttonStyle = stringPreferencesKey("button_style")
         val simpleGlass = booleanPreferencesKey("simple_glass")
+        val gradients = booleanPreferencesKey("gradients")
         val glassTint = floatPreferencesKey("glass_tint")
         val darkFrom = intPreferencesKey("dark_from")
         val darkTo = intPreferencesKey("dark_to")
@@ -116,6 +119,7 @@ class SettingsRepository @Inject constructor(
             iconSet = parse(p[Keys.iconSet], IconSet.Duotone),
             buttonStyle = parse(p[Keys.buttonStyle], ButtonStyle.Capsule),
             simpleGlass = p[Keys.simpleGlass] ?: false,
+            gradients = p[Keys.gradients] ?: true,
             glassTint = p[Keys.glassTint] ?: 0.34f,
             darkFromHour = p[Keys.darkFrom] ?: 20,
             darkToHour = p[Keys.darkTo] ?: 7,
@@ -183,6 +187,10 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setButtonStyle(value: ButtonStyle) {
         context.dataStore.edit { it[Keys.buttonStyle] = value.name }
+    }
+
+    suspend fun setGradients(value: Boolean) {
+        context.dataStore.edit { it[Keys.gradients] = value }
     }
 
     suspend fun setSimpleGlass(value: Boolean) {
