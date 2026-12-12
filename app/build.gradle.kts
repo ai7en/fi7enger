@@ -48,6 +48,12 @@ android {
     }
 
     buildTypes {
+        // Debug-вариант собирается без флага debuggable: иначе Compose работает заметно медленнее
+        // (код не оптимизируется, базовый профиль не применяется). Подпись прежняя, обновление поверх работает.
+        getByName("debug") {
+            isDebuggable = false
+            isMinifyEnabled = false
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(
@@ -91,6 +97,7 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.biometric)
     implementation(libs.androidx.work.runtime)
+    implementation(libs.androidx.profileinstaller)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.navigation.compose)
