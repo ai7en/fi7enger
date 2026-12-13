@@ -75,7 +75,7 @@ fun EditorScreen(path: String, onBack: () -> Unit, vm: EditorViewModel = hiltVie
     }
     fun jump(forward: Boolean) {
         if (matches.isEmpty()) return
-        val sel = state.value.value.selection
+        val sel = state.value.selection
         val at = if (forward) matches.firstOrNull { it >= sel.max } ?: matches.first()
         else matches.lastOrNull { it + query.length <= sel.min } ?: matches.last()
         vm.select(at, at + query.length)
