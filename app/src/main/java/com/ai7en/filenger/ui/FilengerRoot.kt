@@ -119,6 +119,7 @@ fun FilengerRoot(startRoute: String? = null, onRouteHandled: () -> Unit = {}) {
             }
         }
 
+        ConflictHost()
         if (currentRoute in navItems.map { it.route }) {
             TaskBar(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 84.dp))
             GlassCard(

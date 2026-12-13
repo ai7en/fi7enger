@@ -113,6 +113,7 @@ class BrowserViewModel @Inject constructor(
     private val settingsRepo: SettingsRepository,
     private val resolver: FileResolver,
     private val transfers: FileTransfers,
+    private val conflicts: com.ai7en.filenger.data.ConflictCoordinator,
     private val trash: TrashManager,
     private val folderCompare: FolderCompare,
     private val journal: OperationJournal,
@@ -496,6 +497,30 @@ class BrowserViewModel @Inject constructor(
                 ExtractMode.Chosen -> chosen
                 ExtractMode.Separate -> null
             }
+            val session = com.ai7en.filenger.data.ConflictSession(conflicts) { name -> detail(context.getString(R.string.conflict_waiting, name)) }
+            val job = kotlin.coroutines.coroutineContext[kotlinx.coroutines.Job]
+            // Распаковка идёт в блокирующем коде, поэтому вопрос задаём через runBlocking, привязанный к задаче: «Отмена» его прерывает.
+            val handler = ArchiveManager.ConflictHandler { target, size, modified ->
+                kotlinx.coroutines.runBlocking(job ?: kotlin.coroutines.EmptyCoroutineContext) {
+                    val choice = session.decide(
+                        com.ai7en.filenger.data.ConflictInfo(target.name, false, target.length(), target.lastModified(), size, modified),
+                    )
+                    when (choice) {
+                        com.ai7en.filenger.data.ConflictChoice.Replace -> target
+                        com.ai7en.filenger.data.ConflictChoice.KeepBoth -> {
+                            val dot = target.name.lastIndexOf('.').takeIf { it > 0 }
+                            val stem = dot?.let { target.name.substring(0, it) } ?: target.name
+                            val ext = dot?.let { target.name.substring(it) } ?: ""
+                            var n = 1
+                            var f = File(target.parentFile, "$stem ($n)$ext")
+                            while (f.exists()) f = File(target.parentFile, "$stem (${++n})$ext")
+                            f
+                        }
+                        com.ai7en.filenger.data.ConflictChoice.IfNewer -> if (modified <= 0 || modified > target.lastModified()) target else null
+                        else -> null
+                    }
+                }
+            }
             var ok = 0
             var failed = 0
             val steps = mutableListOf<OperationJournal.Step>()
@@ -504,7 +529,7 @@ class BrowserViewModel @Inject constructor(
                 progress(i.toFloat() / archives.size)
                 val target = common ?: uniqueDir(File(src.parentFile, src.name.substringBefore('.')))
                 try {
-                    ArchiveManager.extract(src, target)
+                    ArchiveManager.extract(src, target, handler)
                     ok++
                     if (deleteAfter) {
                         if (useTrash && !trash.isInside(src.path)) steps += OperationJournal.Step.Trash(trash.moveToTrash(src.path))

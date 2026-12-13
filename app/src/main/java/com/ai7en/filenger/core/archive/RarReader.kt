@@ -59,18 +59,22 @@ internal object RarReader {
     }
 
     /** Распаковывает всё; [target] превращает имя записи в безопасный путь внутри папки назначения. */
-    fun extractAll(src: File, target: (String) -> File) = withArchive(src) { archive ->
+    /** [target] возвращает файл для записи; для файлов null означает «пропустить». Для папок значение используется как есть. */
+    fun extractAll(src: File, target: (name: String, isDir: Boolean, size: Long, modified: Long) -> File?) = withArchive(src) { archive ->
         var entry = Archive.readNextHeader(archive)
         while (entry != 0L) {
             val type = typeOf(entry)
             val name = nameOf(entry)
             if (name.isNotBlank()) {
                 when (type) {
-                    ArchiveEntry.AE_IFDIR -> target(name).mkdirs()
+                    ArchiveEntry.AE_IFDIR -> target(name, true, 0L, -1L)?.mkdirs()
                     ArchiveEntry.AE_IFREG -> {
-                        val file = target(name)
-                        file.parentFile?.mkdirs()
-                        writeData(archive, file)
+                        val stat = ArchiveEntry.stat(entry)
+                        val file = target(name, false, stat.stSize, stat.stMtim.tvSec * 1000)
+                        if (file != null) {
+                            file.parentFile?.mkdirs()
+                            writeData(archive, file)
+                        }
                     }
                 }
             }

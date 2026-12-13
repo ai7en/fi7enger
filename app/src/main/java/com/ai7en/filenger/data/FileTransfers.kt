@@ -22,6 +22,7 @@ data class Clip(val fs: VFileSystem, val files: List<VFile>, val move: Boolean)
 class FileTransfers @Inject constructor(
     private val tasks: TaskManager,
     private val journal: OperationJournal,
+    private val conflicts: ConflictCoordinator,
     @ApplicationContext private val context: Context,
 ) {
     private val _clip = MutableStateFlow<Clip?>(null)
@@ -43,9 +44,12 @@ class FileTransfers @Inject constructor(
     }
 
     private suspend fun TaskScope.run(clip: Clip, dest: VFileSystem, dir: String) {
+        val ts = this
         val src = clip.fs
         val ctx = currentCoroutineContext()
-        val taken = dest.list(dir).map { it.name }.toMutableSet()
+        val session = ConflictSession(conflicts) { name -> ts.detail(context.getString(R.string.conflict_waiting, name)) }
+        val existing = dest.list(dir).associateBy { it.name }
+        val taken = existing.keys.toMutableSet()
 
         suspend fun size(f: VFile): Long =
             if (f.isDir) src.list(f.path).sumOf { size(it) } else f.size
@@ -82,16 +86,53 @@ class FileTransfers @Inject constructor(
             }
         }
 
-        suspend fun copyTree(f: VFile, target: String) {
-            ctx.ensureActive()
-            if (f.isDir) {
-                dest.mkdir(target)
-                for (child in src.list(f.path)) copyTree(child, joinPath(target, child.name))
-            } else {
-                detail(f.name)
-                copyFile(f, target)
+        // copyTree и place рекурсивно вызывают друг друга, поэтому живут в маленьком объекте.
+        class Worker {
+            /** true, если скопировано всё; false, если что-то пропущено (тогда источник при перемещении не удаляется). */
+            suspend fun copyTree(f: VFile, target: String, exists: Boolean): Boolean {
+                ctx.ensureActive()
+                if (!f.isDir) {
+                    detail(f.name)
+                    copyFile(f, target)
+                    return true
+                }
+                val kids = if (exists) dest.list(target).associateBy { it.name } else emptyMap()
+                if (!exists) dest.mkdir(target)
+                val inner = kids.keys.toMutableSet()
+                var all = true
+                for (child in src.list(f.path)) {
+                    if (!place(child, target, kids[child.name], inner)) all = false
+                }
+                return all
+            }
+
+            suspend fun place(f: VFile, dirTarget: String, ex: VFile?, names: MutableSet<String>): Boolean {
+                ctx.ensureActive()
+                if (ex == null) {
+                    names += f.name
+                    return copyTree(f, joinPath(dirTarget, f.name), false)
+                }
+                var choice = if (src === dest && ex.path.trimEnd('/') == f.path.trimEnd('/')) ConflictChoice.KeepBoth
+                else session.decide(ConflictInfo(f.name, f.isDir, ex.size, ex.modified, f.size, f.modified))
+                if (ex.isDir != f.isDir && (choice == ConflictChoice.Replace || choice == ConflictChoice.IfNewer)) choice = ConflictChoice.KeepBoth
+                if (f.isDir && choice == ConflictChoice.IfNewer) choice = ConflictChoice.Replace
+                if (choice == ConflictChoice.IfNewer && !(f.modified > ex.modified)) choice = ConflictChoice.Skip
+                return when (choice) {
+                    ConflictChoice.Skip, ConflictChoice.Cancel -> {
+                        done += size(f)
+                        progress((done.toDouble() / total).toFloat().coerceAtMost(1f))
+                        false
+                    }
+                    ConflictChoice.KeepBoth -> {
+                        val name = uniqueName(names, f.name)
+                        names += name
+                        copyTree(f, joinPath(dirTarget, name), false)
+                    }
+                    ConflictChoice.Replace, ConflictChoice.IfNewer -> copyTree(f, joinPath(dirTarget, ex.name), ex.isDir)
+                }
             }
         }
+        val worker = Worker()
 
         try {
         for (f in clip.files) {
@@ -100,19 +141,19 @@ class FileTransfers @Inject constructor(
             if (f.isDir && src === dest && (dir.trimEnd('/') == base || dir.startsWith("$base/"))) {
                 throw IllegalArgumentException(context.getString(R.string.task_into_itself, f.name))
             }
-            val name = uniqueName(taken, f.name)
-            taken += name
-            val target = joinPath(dir, name)
-            if (clip.move && src === dest && dest.isLocal && name == f.name) {
+            val ex = existing[f.name]
+            if (clip.move && src === dest && dest.isLocal && ex == null) {
                 // Внутри одной локальной памяти перемещение — это переименование, копировать не нужно.
+                val target = joinPath(dir, f.name)
                 runCatching { dest.rename(f, target) }.onSuccess {
                     undoSteps += OperationJournal.Step.Rename(dest, f.path, target, f.isDir)
                     done += size(f)
+                    taken += f.name
                     continue
                 }
             }
-            copyTree(f, target)
-            if (clip.move) src.delete(f)
+            val all = worker.place(f, dir, ex, taken)
+            if (clip.move && all) src.delete(f)
         }
         } finally {
             if (undoSteps.isNotEmpty()) journal.record(context.getString(R.string.journal_move, undoSteps.size), undoSteps)

@@ -46,15 +46,23 @@ object ArchiveManager {
 
     private fun normalize(name: String) = name.replace('\\', '/').trim('/')
 
-    suspend fun extract(src: File, destDir: File) = withContext(Dispatchers.IO) {
+    /** Решает, что делать, если файл из архива уже есть на диске: вернуть путь для записи или null, чтобы пропустить. */
+    fun interface ConflictHandler {
+        fun resolve(target: File, size: Long, modified: Long): File?
+    }
+
+    private fun pick(h: ConflictHandler?, target: File, size: Long, modified: Long): File? =
+        if (h == null || !target.exists()) target else h.resolve(target, size, modified)
+
+    suspend fun extract(src: File, destDir: File, onConflict: ConflictHandler? = null) = withContext(Dispatchers.IO) {
         destDir.mkdirs()
         when (formatOrThrow(src)) {
-            Format.Zip -> extractZip(src, destDir)
-            Format.SevenZ -> extract7z(src, destDir)
-            Format.Rar -> extractRar(src, destDir)
-            Format.Tar -> src.inputStream().buffered().use { extractTar(it, destDir) }
+            Format.Zip -> extractZip(src, destDir, onConflict)
+            Format.SevenZ -> extract7z(src, destDir, onConflict)
+            Format.Rar -> extractRar(src, destDir, onConflict)
+            Format.Tar -> src.inputStream().buffered().use { extractTar(it, destDir, onConflict) }
             Format.TarGz -> GzipCompressorInputStream(BufferedInputStream(src.inputStream()))
-                .use { extractTar(it, destDir) }
+                .use { extractTar(it, destDir, onConflict) }
         }
     }
 
@@ -156,12 +164,13 @@ object ArchiveManager {
         }
     }
 
-    private fun extractZip(src: File, dest: File) {
+    private fun extractZip(src: File, dest: File, h: ConflictHandler?) {
         ZipFile.builder().setFile(src).get().use { zip ->
             for (entry in zip.entries.asSequence()) {
-                val target = safeTarget(dest, entry.name)
-                if (entry.isDirectory) target.mkdirs()
+                val safe = safeTarget(dest, entry.name)
+                if (entry.isDirectory) safe.mkdirs()
                 else {
+                    val target = pick(h, safe, entry.size, entry.time) ?: continue
                     target.parentFile?.mkdirs()
                     zip.getInputStream(entry).use { writeTo(it, target) }
                 }
@@ -169,14 +178,15 @@ object ArchiveManager {
         }
     }
 
-    private fun extract7z(src: File, dest: File) {
+    private fun extract7z(src: File, dest: File, h: ConflictHandler?) {
         SevenZFile.builder().setFile(src).get().use { sz ->
             var entry = sz.nextEntry
             val buf = ByteArray(64 * 1024)
             while (entry != null) {
-                val target = safeTarget(dest, entry.name)
-                if (entry.isDirectory) target.mkdirs()
-                else {
+                val safe = safeTarget(dest, entry.name)
+                val target = if (entry.isDirectory) safe else pick(h, safe, entry.size, entry.lastModifiedDate?.time ?: -1L)
+                if (entry.isDirectory) safe.mkdirs()
+                else if (target != null) {
                     target.parentFile?.mkdirs()
                     target.outputStream().buffered().use { out ->
                         while (true) {
@@ -191,17 +201,21 @@ object ArchiveManager {
         }
     }
 
-    private fun extractRar(src: File, dest: File) {
-        RarReader.extractAll(src) { safeTarget(dest, it) }
+    private fun extractRar(src: File, dest: File, h: ConflictHandler?) {
+        RarReader.extractAll(src) { name, isDir, size, modified ->
+            val safe = safeTarget(dest, name)
+            if (isDir) safe else pick(h, safe, size, modified)
+        }
     }
 
-    private fun extractTar(input: InputStream, dest: File) {
+    private fun extractTar(input: InputStream, dest: File, h: ConflictHandler?) {
         TarArchiveInputStream(input).use { tar ->
             while (true) {
                 val entry = tar.nextEntry ?: break
-                val target = safeTarget(dest, entry.name)
-                if (entry.isDirectory) target.mkdirs()
+                val safe = safeTarget(dest, entry.name)
+                if (entry.isDirectory) safe.mkdirs()
                 else {
+                    val target = pick(h, safe, entry.size, entry.lastModifiedDate?.time ?: -1L) ?: continue
                     target.parentFile?.mkdirs()
                     writeTo(tar, target)
                 }

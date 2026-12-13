@@ -409,4 +409,18 @@
     <string name="extract_common_name">Распаковано</string>
     <string name="extract_all_failed">Не удалось распаковать ни один архив</string>
     <string name="extract_summary">Распаковано: %1$d, не удалось: %2$d</string>
+    <string name="conflict_title_file">Файл уже существует</string>
+    <string name="conflict_title_dir">Папка уже существует</string>
+    <string name="conflict_old">Уже есть</string>
+    <string name="conflict_new">Новый</string>
+    <string name="conflict_replace">Заменить</string>
+    <string name="conflict_merge">Объединить</string>
+    <string name="conflict_keep_both">Оставить оба</string>
+    <string name="conflict_skip">Пропустить</string>
+    <string name="conflict_if_newer">Заменить, если новее</string>
+    <string name="conflict_apply_all">Применить ко всем файлам</string>
+    <string name="conflict_newer">новее</string>
+    <string name="conflict_bigger">больше</string>
+    <string name="conflict_same">Размер и дата совпадают — файлы, скорее всего, одинаковые</string>
+    <string name="conflict_waiting">Ждёт выбора: %1$s</string>
 </resources>

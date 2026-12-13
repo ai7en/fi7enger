@@ -409,4 +409,18 @@
     <string name="extract_common_name">Extracted</string>
     <string name="extract_all_failed">No archive could be extracted</string>
     <string name="extract_summary">Extracted: %1$d, failed: %2$d</string>
+    <string name="conflict_title_file">File already exists</string>
+    <string name="conflict_title_dir">Folder already exists</string>
+    <string name="conflict_old">Existing</string>
+    <string name="conflict_new">New</string>
+    <string name="conflict_replace">Replace</string>
+    <string name="conflict_merge">Merge</string>
+    <string name="conflict_keep_both">Keep both</string>
+    <string name="conflict_skip">Skip</string>
+    <string name="conflict_if_newer">Replace if newer</string>
+    <string name="conflict_apply_all">Apply to all files</string>
+    <string name="conflict_newer">newer</string>
+    <string name="conflict_bigger">larger</string>
+    <string name="conflict_same">Size and date match - the files are probably identical</string>
+    <string name="conflict_waiting">Waiting for your choice: %1$s</string>
 </resources>
