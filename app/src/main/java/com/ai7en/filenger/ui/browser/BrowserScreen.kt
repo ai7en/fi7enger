@@ -397,6 +397,30 @@ fun BrowserScreen(
     ) {
         val listTop = topBarHeight + 8.dp
         // Своё дерево на каждую папку: старый список не остаётся поверх нового при входе и выходе.
+        // Потянуть вниз на верху списка: заново прочитать папку.
+        var pulling by remember { mutableStateOf(false) }
+        androidx.compose.runtime.LaunchedEffect(pulling, state.loading) {
+            if (pulling && !state.loading) {
+                kotlinx.coroutines.delay(500)
+                if (!state.loading) pulling = false
+            }
+        }
+        val pullState = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
+        androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+            isRefreshing = pulling,
+            onRefresh = { pulling = true; vm.refresh() },
+            state = pullState,
+            modifier = Modifier.fillMaxSize(),
+            indicator = {
+                androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.Indicator(
+                    state = pullState,
+                    isRefreshing = pulling,
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = listTop),
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            },
+        ) {
         androidx.compose.runtime.key(state.path) {
         when {
             needsPermission -> PermissionCard(Modifier.padding(top = listTop).padding(horizontal = 16.dp)) {
@@ -458,6 +482,7 @@ fun BrowserScreen(
                     )
                 }
             }
+        }
         }
         }
 

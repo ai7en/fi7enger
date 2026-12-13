@@ -357,4 +357,13 @@
     <string name="patch_err_corrupt">The patch file is damaged.</string>
     <string name="patch_err_wrong">This patch does not fit this image. Check the game version and region, and whether the image header was removed or added.</string>
     <string name="patch_err_result">The patch was applied, but the result checksum did not match. The file was deleted.</string>
+    <string name="editor_undo">Undo</string>
+    <string name="editor_redo">Redo</string>
+    <string name="editor_find">Find</string>
+    <string name="editor_replace_with">Replace with</string>
+    <string name="editor_matches">Match %1$d of %2$d</string>
+    <string name="editor_prev">Previous</string>
+    <string name="editor_next">Next</string>
+    <string name="editor_replace">Replace</string>
+    <string name="editor_replace_all">Replace all</string>
 </resources>

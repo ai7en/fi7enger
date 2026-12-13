@@ -127,4 +127,31 @@ class RomPatcherTest {
             assertEquals(PatchError.Unsupported, e.error)
         }
     }
+
+    @Test
+    fun xdeltaCopyAndAdd() {
+        val src = "ABCDEFGH".toByteArray()
+        val patch = byteArrayOf(0xD6.toByte(), 0xC3.toByte(), 0xC4.toByte(), 0, 0) +
+            byteArrayOf(0x01, 8, 0) +                       // окно с источником: размер 8, позиция 0
+            byteArrayOf(11) +                               // длина дельты
+            byteArrayOf(7, 0, 3, 2, 1) +                    // длина цели, индикатор, data, inst, addr
+            "xyz".toByteArray() + byteArrayOf(20, 4) + byteArrayOf(0) // COPY 4 из 0, потом ADD 3
+        assertArrayEquals("ABCDxyz".toByteArray(), run(src, patch, "a.xdelta"))
+    }
+
+    @Test
+    fun xdeltaRunAndHere() {
+        // RUN 5 байт 'Z' (размер 5 в потоке инструкций), затем COPY 4 в режиме HERE: адрес 5 - 5 = 0.
+        val body = byteArrayOf(9, 0, 1, 3, 1) + byteArrayOf('Z'.code.toByte()) + byteArrayOf(0, 5, 36) + byteArrayOf(5)
+        val full = byteArrayOf(0xD6.toByte(), 0xC3.toByte(), 0xC4.toByte(), 0, 0, 0x00, body.size.toByte()) + body
+        assertArrayEquals("ZZZZZZZZZ".toByteArray(), run(ByteArray(0), full, "a.xdelta"))
+    }
+
+    @Test
+    fun apsSimple() {
+        val rom = ByteArray(4)
+        val patch = "APS10".toByteArray() + byteArrayOf(0, 0) + ByteArray(50) + le32(4) +
+            byteArrayOf(1, 0, 0, 0, 2, 0xAA.toByte(), 0xBB.toByte())
+        assertArrayEquals(byteArrayOf(0, 0xAA.toByte(), 0xBB.toByte(), 0), run(rom, patch, "a.aps"))
+    }
 }

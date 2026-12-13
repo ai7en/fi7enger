@@ -14,7 +14,7 @@ class PatchException(val error: PatchError) : Exception(error.name)
  * поэтому большие образы (PS1 BIN) не занимают память.
  */
 object RomPatcher {
-    val extensions = setOf("ips", "ups", "bps", "ppf")
+    val extensions = setOf("ips", "ups", "bps", "ppf", "xdelta", "vcdiff", "aps")
 
     fun isPatch(name: String) = name.substringAfterLast('.', "").lowercase() in extensions
 
@@ -30,6 +30,8 @@ object RomPatcher {
                 p.starts("UPS1") -> ups(p, rom, out, progress)
                 p.starts("BPS1") -> bps(p, rom, out, progress)
                 p.starts("PPF") -> ppf(p, rom, out, progress)
+                p.starts("APS10") -> aps(p, rom, out, progress)
+                p.size >= 4 && p[0] == 0xD6.toByte() && p[1] == 0xC3.toByte() && p[2] == 0xC4.toByte() -> xdelta(p, rom, out, progress)
                 else -> throw PatchException(PatchError.Unsupported)
             }
         } catch (e: IndexOutOfBoundsException) {
@@ -241,6 +243,204 @@ object RomPatcher {
         RandomAccessFile(rom, "r").use { it.seek(romOffset); it.readFully(buf) }
         for (i in 0 until 1024) if (buf[i] != p[at + i]) throw PatchException(PatchError.WrongRom)
     }
+
+
+    // ---------- APS (N64) ----------
+
+    private fun aps(p: ByteArray, rom: File, out: File, progress: (Float) -> Unit) {
+        if (p.size < 61) throw PatchException(PatchError.Corrupt)
+        val type = p[5].toInt()
+        val c: Cursor
+        val outSize: Long
+        when (type) {
+            0 -> { c = Cursor(p, 57); outSize = c.u32le() }
+            1 -> {
+                if (p.size < 79) throw PatchException(PatchError.Corrupt)
+                // Проверка контрольных сумм заголовка N64 есть только для порядка байтов z64.
+                if (p[57].toInt() == 0 && rom.length() >= 0x18) {
+                    val head = ByteArray(8)
+                    RandomAccessFile(rom, "r").use { it.seek(0x10); it.readFully(head) }
+                    for (i in 0 until 8) if (head[i] != p[62 + i]) throw PatchException(PatchError.WrongRom)
+                }
+                c = Cursor(p, 75); outSize = c.u32le()
+            }
+            else -> throw PatchException(PatchError.Unsupported)
+        }
+        copyFile(rom, out) { progress(it * 0.6f) }
+        RandomAccessFile(out, "rw").use { raf ->
+            while (c.pos + 5 <= p.size) {
+                val offset = c.u32le()
+                val n = c.u8()
+                raf.seek(offset)
+                if (n == 0) {
+                    val v = c.u8().toByte()
+                    val count = c.u8()
+                    raf.write(ByteArray(count) { v })
+                } else {
+                    if (c.pos + n > p.size) throw PatchException(PatchError.Corrupt)
+                    raf.write(p, c.pos, n)
+                    c.pos += n
+                }
+                progress(0.6f + 0.4f * c.pos / p.size)
+            }
+            if (outSize > 0) raf.setLength(outSize)
+        }
+    }
+
+    // ---------- xdelta (VCDIFF, RFC 3284) ----------
+
+    private class CodeEntry(val t1: Int, val s1: Int, val m1: Int, val t2: Int, val s2: Int, val m2: Int)
+
+    private const val NOOP = 0
+    private const val ADD = 1
+    private const val RUN = 2
+    private const val COPY = 3
+
+    /** Стандартная таблица кодов из раздела 5.6 RFC 3284. */
+    private val codeTable: Array<CodeEntry> by lazy {
+        val t = ArrayList<CodeEntry>(256)
+        t.add(CodeEntry(RUN, 0, 0, NOOP, 0, 0))
+        for (s in 0..17) t.add(CodeEntry(ADD, s, 0, NOOP, 0, 0))
+        for (mode in 0..8) {
+            t.add(CodeEntry(COPY, 0, mode, NOOP, 0, 0))
+            for (s in 4..18) t.add(CodeEntry(COPY, s, mode, NOOP, 0, 0))
+        }
+        for (size in 4..6) for (mode in 0..5) for (a in 1..4) t.add(CodeEntry(ADD, a, 0, COPY, size, mode))
+        for (mode in 6..8) for (a in 1..4) t.add(CodeEntry(ADD, a, 0, COPY, 4, mode))
+        for (mode in 0..8) t.add(CodeEntry(COPY, 4, mode, ADD, 1, 0))
+        t.toTypedArray()
+    }
+
+    private class Reader(val b: ByteArray, var pos: Int, val end: Int) {
+        fun u8(): Int { if (pos >= end) throw PatchException(PatchError.Corrupt); return b[pos++].toInt() and 0xFF }
+        fun int(): Long {
+            var v = 0L
+            while (true) {
+                val x = u8()
+                v = (v shl 7) or (x and 0x7F).toLong()
+                if (x and 0x80 == 0) break
+                if (v > (1L shl 56)) throw PatchException(PatchError.Corrupt)
+            }
+            return v
+        }
+    }
+
+    private fun xdelta(p: ByteArray, rom: File, out: File, progress: (Float) -> Unit) {
+        val top = Reader(p, 4, p.size)
+        top.u8() // версия
+        val hdr = top.u8()
+        // Вторичное сжатие и свои таблицы кодов в патчах для ромов почти не встречаются.
+        if (hdr and 0x03 != 0) throw PatchException(PatchError.Unsupported)
+        if (hdr and 0x04 != 0) top.pos += top.int().toInt()
+
+        out.delete()
+        RandomAccessFile(rom, "r").use { romRaf ->
+            RandomAccessFile(out, "rw").use { dst ->
+                var written = 0L
+                while (top.pos < p.size) {
+                    val winInd = top.u8()
+                    var segLen = 0L
+                    var segPos = 0L
+                    val fromTarget = winInd and 0x02 != 0
+                    if (winInd and 0x03 != 0) { segLen = top.int(); segPos = top.int() }
+                    val deltaLen = top.int().toInt()
+                    val winEnd = top.pos + deltaLen
+                    if (winEnd > p.size) throw PatchException(PatchError.Corrupt)
+                    val tgtLen = top.int()
+                    if (tgtLen > MAX_WINDOW) throw PatchException(PatchError.Unsupported)
+                    if (top.u8() != 0) throw PatchException(PatchError.Unsupported)
+                    val dataLen = top.int().toInt()
+                    val instLen = top.int().toInt()
+                    val addrLen = top.int().toInt()
+                    val checksum = if (winInd and 0x04 != 0) {
+                        var v = 0L
+                        repeat(4) { v = (v shl 8) or top.u8().toLong() }
+                        v
+                    } else -1L
+                    val data = Reader(p, top.pos, top.pos + dataLen)
+                    val inst = Reader(p, data.end, data.end + instLen)
+                    val addr = Reader(p, inst.end, inst.end + addrLen)
+                    if (addr.end > winEnd) throw PatchException(PatchError.Corrupt)
+                    val srcFile = if (fromTarget) dst else romRaf
+                    if (segLen > 0 && segPos + segLen > (if (fromTarget) written else rom.length())) throw PatchException(PatchError.WrongRom)
+
+                    val tgt = ByteArray(tgtLen.toInt())
+                    var t = 0
+                    val near = LongArray(4)
+                    val same = LongArray(768)
+                    var nearSlot = 0
+                    fun decodeAddr(mode: Int): Long {
+                        val here = segLen + t
+                        val a: Long = when {
+                            mode == 0 -> addr.int()
+                            mode == 1 -> here - addr.int()
+                            mode in 2..5 -> near[mode - 2] + addr.int()
+                            else -> same[(mode - 6) * 256 + addr.u8()]
+                        }
+                        if (a < 0 || a >= here) throw PatchException(PatchError.Corrupt)
+                        near[nearSlot] = a
+                        nearSlot = (nearSlot + 1) % 4
+                        same[(a % 768).toInt()] = a
+                        return a
+                    }
+                    fun run(type: Int, size0: Int, mode: Int) {
+                        if (type == NOOP) return
+                        var size = size0.toLong()
+                        if (size == 0L) size = inst.int()
+                        if (t + size > tgt.size) throw PatchException(PatchError.Corrupt)
+                        val n = size.toInt()
+                        when (type) {
+                            ADD -> {
+                                if (data.pos + n > data.end) throw PatchException(PatchError.Corrupt)
+                                System.arraycopy(p, data.pos, tgt, t, n)
+                                data.pos += n
+                            }
+                            RUN -> {
+                                val v = data.u8().toByte()
+                                java.util.Arrays.fill(tgt, t, t + n, v)
+                            }
+                            else -> {
+                                val a = decodeAddr(mode)
+                                var left = n
+                                var from = a
+                                var to = t
+                                while (left > 0) {
+                                    if (from < segLen) {
+                                        val k = minOf(left.toLong(), segLen - from).toInt()
+                                        srcFile.seek(segPos + from)
+                                        srcFile.readFully(tgt, to, k)
+                                        from += k; to += k; left -= k
+                                    } else {
+                                        // Из уже собранной части окна; перекрытие даёт повтор, поэтому по байту.
+                                        tgt[to++] = tgt[(from - segLen).toInt()]
+                                        from++; left--
+                                    }
+                                }
+                            }
+                        }
+                        t += n
+                    }
+                    while (inst.pos < inst.end) {
+                        val e = codeTable[inst.u8()]
+                        run(e.t1, e.s1, e.m1)
+                        run(e.t2, e.s2, e.m2)
+                    }
+                    if (t != tgt.size) throw PatchException(PatchError.Corrupt)
+                    if (checksum >= 0) {
+                        val ad = java.util.zip.Adler32().apply { update(tgt) }.value
+                        if (ad != checksum) throw PatchException(if (written == 0L) PatchError.WrongRom else PatchError.BadResult)
+                    }
+                    dst.seek(written)
+                    dst.write(tgt)
+                    written += tgt.size
+                    top.pos = winEnd
+                    progress(top.pos.toFloat() / p.size)
+                }
+            }
+        }
+    }
+
+    private const val MAX_WINDOW = 32L * 1024 * 1024
 
     // ---------- вспомогательное ----------
 
