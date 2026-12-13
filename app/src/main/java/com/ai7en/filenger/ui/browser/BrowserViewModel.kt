@@ -478,6 +478,52 @@ class BrowserViewModel @Inject constructor(
         runOp(R.string.files_extracted) { ArchiveManager.extract(src, target) }
     }
 
+    /** Пакетная распаковка одной фоновой задачей; папки не перезаписываются: при совпадении имени добавляется номер. */
+    fun extractMany(files: List<VFile>, mode: ExtractMode, chosen: File?, deleteAfter: Boolean) {
+        if (!active.fs.isLocal) return _state.update { it.copy(message = R.string.files_local_only) }
+        val archives = files.filter { !it.isDir && ArchiveManager.formatOf(it.name) != null }.map { File(it.path) }
+        if (archives.isEmpty()) return
+        val useTrash = settings.useTrash
+        tasks.submit(context.getString(R.string.task_extract_batch, archives.size)) {
+            fun uniqueDir(base: File): File {
+                var d = base
+                var n = 1
+                while (d.exists()) d = File(base.parentFile, "${base.name} (${n++})")
+                return d
+            }
+            val common = when (mode) {
+                ExtractMode.Common -> uniqueDir(File(archives[0].parentFile, context.getString(R.string.extract_common_name)))
+                ExtractMode.Chosen -> chosen
+                ExtractMode.Separate -> null
+            }
+            var ok = 0
+            var failed = 0
+            val steps = mutableListOf<OperationJournal.Step>()
+            archives.forEachIndexed { i, src ->
+                detail("${i + 1}/${archives.size}: ${src.name}")
+                progress(i.toFloat() / archives.size)
+                val target = common ?: uniqueDir(File(src.parentFile, src.name.substringBefore('.')))
+                try {
+                    ArchiveManager.extract(src, target)
+                    ok++
+                    if (deleteAfter) {
+                        if (useTrash && !trash.isInside(src.path)) steps += OperationJournal.Step.Trash(trash.moveToTrash(src.path))
+                        else src.delete()
+                    }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    failed++
+                    if (common == null) target.deleteRecursively()
+                }
+            }
+            if (steps.isNotEmpty()) journal.record(context.getString(R.string.journal_delete, steps.size), steps)
+            if (ok == 0) throw java.io.IOException(context.getString(R.string.extract_all_failed))
+            detail(context.getString(R.string.extract_summary, ok, failed))
+        }
+        _state.update { it.copy(selected = emptySet()) }
+    }
+
     fun archive(files: List<VFile>) {
         if (!active.fs.isLocal) return _state.update { it.copy(message = R.string.files_local_only) }
         val src = files.map { File(it.path) }

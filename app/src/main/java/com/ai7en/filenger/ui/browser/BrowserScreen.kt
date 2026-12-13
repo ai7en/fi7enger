@@ -156,6 +156,8 @@ import com.ai7en.filenger.ui.components.glassSource
 import com.ai7en.filenger.ui.convert.ConvertDialog
 import com.ai7en.filenger.ui.openWith
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
@@ -341,6 +343,8 @@ fun BrowserScreen(
     var showRecent by remember { mutableStateOf(false) }
     var showCompare by remember { mutableStateOf(false) }
     var showBatchConvert by remember { mutableStateOf(false) }
+    var showActions by remember { mutableStateOf(false) }
+    var extractFiles by remember { mutableStateOf<List<VFile>?>(null) }
     if (showBatchConvert) {
         val files = vm.selectedFiles()
         val options = vm.batchConverters()
@@ -534,22 +538,8 @@ fun BrowserScreen(
                 if (state.selected.isNotEmpty()) {
                     SelectionBar(
                         count = state.selected.size,
-                        onCopy = { vm.copySelected(false) },
-                        onCut = { vm.copySelected(true) },
-                        showCut = !state.readOnly,
                         onSelectAll = vm::selectAll,
-                        onInvert = vm::invertSelection,
-                        onConvert = if (vm.batchConverters().isNotEmpty()) ({ showBatchConvert = true }) else null,
-                        onShare = {
-                            scope.launch {
-                                runCatching { vm.selectedFiles().filter { !it.isDir }.map { vm.resolveLocal(it) } }
-                                    .onSuccess { shareFiles(ctx, it) }
-                                    .onFailure { e -> android.widget.Toast.makeText(ctx, e.message ?: "", android.widget.Toast.LENGTH_SHORT).show() }
-                            }
-                        },
-                        onRename = { if (state.selected.size == 1) renameTarget = vm.selectedFiles().singleOrNull() else showBatch = true },
-                        onArchive = { vm.archive(vm.selectedFiles()) },
-                        onDelete = { deleteTargets = vm.selectedFiles() },
+                        onActions = { showActions = true },
                     )
                 } else if (!state.readOnly) {
                     if (state.clipCount > 0) {
@@ -673,6 +663,43 @@ fun BrowserScreen(
             onArchive = { optionsTarget = null; vm.archive(listOf(f)) },
             onRename = { optionsTarget = null; renameTarget = f },
             onDelete = { optionsTarget = null; deleteTargets = listOf(f) },
+        )
+    }
+    if (showActions && state.selected.isNotEmpty()) {
+        val files = vm.selectedFiles()
+        val archives = if (state.isLocal) files.filter { !it.isDir && ArchiveManager.formatOf(it.name) != null } else emptyList()
+        val converters = vm.batchConverters()
+        SelectionActionsDialog(
+            count = files.size,
+            showCut = !state.readOnly,
+            archivesCount = archives.size,
+            canConvert = converters.isNotEmpty(),
+            onDismiss = { showActions = false },
+            onSelectAll = { showActions = false; vm.selectAll() },
+            onInvert = { showActions = false; vm.invertSelection() },
+            onCopy = { showActions = false; vm.copySelected(false) },
+            onCut = { showActions = false; vm.copySelected(true) },
+            onRename = { showActions = false; if (files.size == 1) renameTarget = files.single() else showBatch = true },
+            onExtract = { showActions = false; extractFiles = archives },
+            onArchive = { showActions = false; vm.archive(files) },
+            onConvert = { showActions = false; showBatchConvert = true },
+            onShare = {
+                showActions = false
+                scope.launch {
+                    runCatching { files.filter { !it.isDir }.map { vm.resolveLocal(it) } }
+                        .onSuccess { shareFiles(ctx, it) }
+                        .onFailure { e -> android.widget.Toast.makeText(ctx, e.message ?: "", android.widget.Toast.LENGTH_SHORT).show() }
+                }
+            },
+            onDelete = { showActions = false; deleteTargets = files },
+        )
+    }
+    extractFiles?.let { list ->
+        ExtractDialog(
+            count = list.size,
+            start = File(state.path).takeIf { it.isDirectory } ?: android.os.Environment.getExternalStorageDirectory(),
+            onConfirm = { mode, dest, del -> extractFiles = null; requestNotifications(); vm.extractMany(list, mode, dest, del) },
+            onDismiss = { extractFiles = null },
         )
     }
     patchFile?.let { pf ->
@@ -959,31 +986,72 @@ private fun FileRow(
     }
 }
 
+/** Компактная панель выбора: счётчик, «Все» и «Действия». Размеры фиксированы, ничего не прыгает. */
 @Composable
-private fun SelectionBar(
+private fun SelectionBar(count: Int, onSelectAll: () -> Unit, onActions: () -> Unit) {
+    GlassCard(shape = RoundedCornerShape(30.dp), strong = true, contentPadding = 6.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.selected_count, count),
+                Modifier.padding(start = 14.dp, end = 8.dp),
+                style = MaterialTheme.typography.titleSmall,
+            )
+            GlassTextButton(onSelectAll) { Text(stringResource(R.string.action_select_all_short)) }
+            GlassButton(onActions) { Text(stringResource(R.string.action_actions)) }
+        }
+    }
+}
+
+@Composable
+private fun SectionHeader(text: String) {
+    Text(
+        text.uppercase(),
+        Modifier.padding(start = 20.dp, top = 10.dp, bottom = 2.dp),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** Все действия над выбранными файлами списком с подписями и группами. */
+@Composable
+private fun SelectionActionsDialog(
     count: Int,
-    onCopy: () -> Unit,
-    onCut: () -> Unit,
     showCut: Boolean,
+    archivesCount: Int,
+    canConvert: Boolean,
+    onDismiss: () -> Unit,
     onSelectAll: () -> Unit,
     onInvert: () -> Unit,
-    onConvert: (() -> Unit)?,
-    onShare: () -> Unit,
+    onCopy: () -> Unit,
+    onCut: () -> Unit,
     onRename: () -> Unit,
+    onExtract: () -> Unit,
     onArchive: () -> Unit,
+    onConvert: () -> Unit,
+    onShare: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    GlassCard(shape = RoundedCornerShape(30.dp), strong = true, contentPadding = 6.dp) {
-        Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-            GlassIconButton(onSelectAll, Icons.TwoTone.SelectAll, stringResource(R.string.action_select_all))
-            GlassIconButton(onInvert, Icons.TwoTone.SwapHoriz, stringResource(R.string.action_invert))
-            GlassIconButton(onCopy, Icons.TwoTone.ContentCopy, stringResource(R.string.action_copy))
-            if (showCut) GlassIconButton(onCut, Icons.TwoTone.ContentCut, stringResource(R.string.action_cut))
-            if (onConvert != null) GlassIconButton(onConvert, Icons.TwoTone.Transform, stringResource(R.string.action_convert))
-            GlassIconButton(onShare, Icons.TwoTone.Share, stringResource(R.string.action_share))
-            GlassIconButton(onRename, Icons.TwoTone.DriveFileRenameOutline, stringResource(R.string.action_rename))
-            GlassIconButton(onArchive, Icons.TwoTone.FolderZip, stringResource(R.string.action_archive))
-            GlassIconButton(onDelete, Icons.TwoTone.Delete, stringResource(R.string.action_delete), tint = MaterialTheme.colorScheme.error)
+    GlassDialog(onDismiss) {
+        Column(Modifier.heightIn(max = 600.dp).verticalScroll(rememberScrollState()).padding(vertical = 12.dp)) {
+            Text(
+                stringResource(R.string.selected_count, count),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+            )
+            SectionHeader(stringResource(R.string.sel_group_select))
+            OptionRow(Icons.TwoTone.SelectAll, stringResource(R.string.action_select_all), onSelectAll)
+            OptionRow(Icons.TwoTone.SwapHoriz, stringResource(R.string.action_invert), onInvert)
+            SectionHeader(stringResource(R.string.sel_group_files))
+            OptionRow(Icons.TwoTone.ContentCopy, stringResource(R.string.action_copy), onCopy)
+            if (showCut) OptionRow(Icons.TwoTone.ContentCut, stringResource(R.string.action_cut), onCut)
+            OptionRow(Icons.TwoTone.DriveFileRenameOutline, stringResource(R.string.action_rename), onRename)
+            SectionHeader(stringResource(R.string.sel_group_archives))
+            if (archivesCount > 0) OptionRow(Icons.TwoTone.Unarchive, stringResource(R.string.extract_action_count, archivesCount), onExtract)
+            OptionRow(Icons.TwoTone.FolderZip, stringResource(R.string.action_archive), onArchive)
+            if (canConvert) OptionRow(Icons.TwoTone.Transform, stringResource(R.string.action_convert), onConvert)
+            SectionHeader(stringResource(R.string.sel_group_other))
+            OptionRow(Icons.TwoTone.Share, stringResource(R.string.action_share), onShare)
+            OptionRow(Icons.TwoTone.Delete, stringResource(R.string.action_delete), onDelete, danger = true)
         }
     }
 }

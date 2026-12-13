@@ -386,4 +386,27 @@
     <string name="cleanup_confirm_perm">Удалить навсегда объектов: %1$d?</string>
     <string name="cleanup_task">Очистка: объектов %1$d</string>
     <string name="cleanup_done">Убрано: %1$d · освобождено %2$s</string>
+    <string name="selected_count">Выбрано: %1$d</string>
+    <string name="action_select_all_short">Все</string>
+    <string name="action_actions">Действия</string>
+    <string name="sel_group_select">Выбор</string>
+    <string name="sel_group_files">Файлы</string>
+    <string name="sel_group_archives">Архивы</string>
+    <string name="sel_group_other">Другое</string>
+    <string name="extract_action_count">Распаковать… (архивов: %1$d)</string>
+    <string name="extract_title">Распаковать архивов: %1$d</string>
+    <string name="extract_separate">Каждый в свою папку</string>
+    <string name="extract_separate_hint">Рядом с архивом, по имени архива</string>
+    <string name="extract_common">Все в общую папку</string>
+    <string name="extract_common_hint">Папка «Распаковано» рядом с первым архивом</string>
+    <string name="extract_chosen">Выбрать папку…</string>
+    <string name="extract_chosen_hint">Любая папка на устройстве</string>
+    <string name="extract_pick_folder">Выбрать папку</string>
+    <string name="extract_pick_here">Выбрать эту папку</string>
+    <string name="extract_delete_after">Удалить архивы после распаковки</string>
+    <string name="extract_delete_hint">В корзину, можно отменить</string>
+    <string name="task_extract_batch">Распаковка: архивов %1$d</string>
+    <string name="extract_common_name">Распаковано</string>
+    <string name="extract_all_failed">Не удалось распаковать ни один архив</string>
+    <string name="extract_summary">Распаковано: %1$d, не удалось: %2$d</string>
 </resources>

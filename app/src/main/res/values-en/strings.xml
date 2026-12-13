@@ -386,4 +386,27 @@
     <string name="cleanup_confirm_perm">Delete %1$d items permanently?</string>
     <string name="cleanup_task">Cleanup: %1$d items</string>
     <string name="cleanup_done">Removed: %1$d · freed %2$s</string>
+    <string name="selected_count">Selected: %1$d</string>
+    <string name="action_select_all_short">All</string>
+    <string name="action_actions">Actions</string>
+    <string name="sel_group_select">Selection</string>
+    <string name="sel_group_files">Files</string>
+    <string name="sel_group_archives">Archives</string>
+    <string name="sel_group_other">Other</string>
+    <string name="extract_action_count">Extract… (archives: %1$d)</string>
+    <string name="extract_title">Extract %1$d archives</string>
+    <string name="extract_separate">Each to its own folder</string>
+    <string name="extract_separate_hint">Next to the archive, named after it</string>
+    <string name="extract_common">All to one folder</string>
+    <string name="extract_common_hint">Folder Extracted next to the first archive</string>
+    <string name="extract_chosen">Choose folder…</string>
+    <string name="extract_chosen_hint">Any folder on the device</string>
+    <string name="extract_pick_folder">Choose folder</string>
+    <string name="extract_pick_here">Select this folder</string>
+    <string name="extract_delete_after">Delete archives after extracting</string>
+    <string name="extract_delete_hint">Moved to trash, can be undone</string>
+    <string name="task_extract_batch">Extracting: %1$d archives</string>
+    <string name="extract_common_name">Extracted</string>
+    <string name="extract_all_failed">No archive could be extracted</string>
+    <string name="extract_summary">Extracted: %1$d, failed: %2$d</string>
 </resources>
