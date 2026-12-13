@@ -187,7 +187,7 @@ private fun kindTint(file: VFile): Color = when (file.kind()) {
     FileKind.Pdf -> Color(0xFFFF6B6B)
     FileKind.Disc -> Color(0xFFC9A6FF)
     FileKind.Text -> if (file.extension() in CodeExt) Color(0xFF6FDC8C) else Color(0xFF6FA8FF)
-    FileKind.Other -> Color(0xFF9AA8C0)
+    FileKind.Other -> com.ai7en.filenger.ui.components.RomIcons.forExtension(file.extension())?.tint ?: Color(0xFF9AA8C0)
 }
 
 /** Всё, что строка выводит из самого файла, считается один раз на файл, а не при каждой перерисовке при прокрутке. */
@@ -216,7 +216,7 @@ private fun iconFor(file: VFile): ImageVector = when (file.kind()) {
     FileKind.Pdf -> Icons.TwoTone.PictureAsPdf
     FileKind.Archive -> Icons.TwoTone.FolderZip
     FileKind.Disc -> Icons.TwoTone.Storage
-    FileKind.Other -> Icons.AutoMirrored.TwoTone.InsertDriveFile
+    FileKind.Other -> com.ai7en.filenger.ui.components.RomIcons.forExtension(file.extension())?.icon ?: Icons.AutoMirrored.TwoTone.InsertDriveFile
 }
 
 /** Бейдж расширения справа в строке. */
