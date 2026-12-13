@@ -61,7 +61,7 @@ fun GlassDialog(onDismissRequest: () -> Unit, content: @Composable ColumnScope.(
                         radius = size.width * 0.9f,
                         center = Offset(size.width * 0.1f, 0f),
                     )
-                }
+                },
             content = content,
         )
     }
