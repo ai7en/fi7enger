@@ -366,4 +366,7 @@
     <string name="editor_next">Следующее</string>
     <string name="editor_replace">Заменить</string>
     <string name="editor_replace_all">Заменить все</string>
+    <string name="type_sftp">SFTP</string>
+    <string name="type_webdav">WebDAV</string>
+    <string name="field_url">Адрес (https://…)</string>
 </resources>

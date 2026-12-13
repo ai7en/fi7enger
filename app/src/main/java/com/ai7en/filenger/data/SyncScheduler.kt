@@ -59,10 +59,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         var remote: VFileSystem? = null
         val result = runCatching {
             val conn = ep.connections().get(job.connectionId) ?: error("Connection not found")
-            remote = when (conn.type) {
-                ConnType.SMB -> SmbFs(conn.host, conn.user, conn.password, conn.domain, conn.share).also { it.connect() }
-                else -> FtpFs(conn.host, conn.port, conn.user, conn.password, conn.type == ConnType.FTPS).also { it.connect() }
-            }
+            remote = ConnectionFactory.open(conn)
             val rfs = remote!!
             val lfs = LocalFs()
             runCatching { rfs.list(job.remotePath) }.onFailure { rfs.mkdir(job.remotePath) }

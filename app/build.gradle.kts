@@ -122,6 +122,8 @@ dependencies {
 
     implementation(libs.commons.net)
     implementation(libs.smbj)
+    implementation(libs.jsch)
+    implementation(libs.okhttp)
     implementation(libs.bouncycastle)
     implementation(libs.slf4j.nop)
 

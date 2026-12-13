@@ -6,6 +6,7 @@ import com.ai7en.filenger.core.fs.FtpFs
 import com.ai7en.filenger.core.fs.SmbFs
 import com.ai7en.filenger.core.fs.VFileSystem
 import com.ai7en.filenger.data.ConnType
+import com.ai7en.filenger.data.ConnectionFactory
 import com.ai7en.filenger.data.ConnectionDao
 import com.ai7en.filenger.data.ConnectionEntity
 import com.ai7en.filenger.data.FsSession
@@ -44,12 +45,7 @@ class NetworkViewModel @Inject constructor(
             _busy.value = true
             var fs: VFileSystem? = null
             runCatching {
-                fs = when (entity.type) {
-                    ConnType.SMB -> SmbFs(entity.host, entity.user, entity.password, entity.domain, entity.share)
-                        .also { it.connect() }
-                    else -> FtpFs(entity.host, entity.port, entity.user, entity.password, entity.type == ConnType.FTPS)
-                        .also { it.connect() }
-                }
+                fs = ConnectionFactory.open(entity)
                 fs!!.list("/")
             }.onSuccess {
                 session.openTab(fs!!, "/", entity.name)

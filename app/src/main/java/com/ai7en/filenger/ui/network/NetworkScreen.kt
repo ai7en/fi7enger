@@ -1,5 +1,6 @@
 package com.ai7en.filenger.ui.network
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -160,6 +161,8 @@ fun NetworkScreen(onConnected: () -> Unit, vm: NetworkViewModel = hiltViewModel(
 private fun defaultPort(type: String) = when (type) {
     ConnType.FTPS -> 990
     ConnType.SMB -> 445
+    ConnType.SFTP -> 22
+    ConnType.WEBDAV -> 443
     else -> 21
 }
 
@@ -179,11 +182,13 @@ private fun ConnectionDialog(initial: ConnectionEntity, onDismiss: () -> Unit, o
         title = { Text(stringResource(R.string.network_new)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(
                         ConnType.FTP to R.string.type_ftp,
                         ConnType.FTPS to R.string.type_ftps,
+                        ConnType.SFTP to R.string.type_sftp,
                         ConnType.SMB to R.string.type_smb,
+                        ConnType.WEBDAV to R.string.type_webdav,
                     ).forEach { (t, label) ->
                         GlassChip(
                             selected = type == t,
@@ -196,12 +201,15 @@ private fun ConnectionDialog(initial: ConnectionEntity, onDismiss: () -> Unit, o
                     }
                 }
                 GlassTextField(name, { name = it }, Modifier.fillMaxWidth(), label = stringResource(R.string.field_name))
-                GlassTextField(host, { host = it }, Modifier.fillMaxWidth(), label = stringResource(R.string.field_host))
-                if (type != ConnType.SMB) {
-                    GlassTextField(port, { port = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), label = stringResource(R.string.field_port))
-                } else {
+                GlassTextField(
+                    host, { host = it }, Modifier.fillMaxWidth(),
+                    label = stringResource(if (type == ConnType.WEBDAV) R.string.field_url else R.string.field_host),
+                )
+                if (type == ConnType.SMB) {
                     GlassTextField(share, { share = it }, Modifier.fillMaxWidth(), label = stringResource(R.string.field_share))
                     GlassTextField(domain, { domain = it }, Modifier.fillMaxWidth(), label = stringResource(R.string.field_domain))
+                } else if (type != ConnType.WEBDAV) {
+                    GlassTextField(port, { port = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), label = stringResource(R.string.field_port))
                 }
                 GlassTextField(user, { user = it }, Modifier.fillMaxWidth(), label = stringResource(R.string.field_user))
                 GlassTextField(

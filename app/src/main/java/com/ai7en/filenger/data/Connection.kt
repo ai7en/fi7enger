@@ -14,6 +14,8 @@ object ConnType {
     const val FTP = "FTP"
     const val FTPS = "FTPS"
     const val SMB = "SMB"
+    const val SFTP = "SFTP"
+    const val WEBDAV = "WEBDAV"
 }
 
 /** TODO: пароль хранится открытым текстом — перенести в Android Keystore до релиза. */
