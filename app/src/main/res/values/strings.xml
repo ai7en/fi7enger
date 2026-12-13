@@ -369,4 +369,21 @@
     <string name="type_sftp">SFTP</string>
     <string name="type_webdav">WebDAV</string>
     <string name="field_url">Адрес (https://…)</string>
+    <string name="cleanup_open">Очистка</string>
+    <string name="cleanup_title">Умная очистка</string>
+    <string name="cleanup_scanning">Ищу, что можно убрать. Просмотрено файлов: %1$d</string>
+    <string name="cleanup_nothing">Ничего лишнего не найдено</string>
+    <string name="cleanup_hint">Временные файлы и пустые папки отмечены заранее. Остальное выберите сами.</string>
+    <string name="cleanup_kind_junk">Временные файлы</string>
+    <string name="cleanup_kind_empty">Пустые папки</string>
+    <string name="cleanup_kind_apk">Установщики APK</string>
+    <string name="cleanup_kind_old">Старые загрузки (больше 90 дней)</string>
+    <string name="cleanup_kind_large">Крупные файлы (от 200 МБ)</string>
+    <string name="cleanup_group_info">%1$d шт. · %2$s</string>
+    <string name="cleanup_selected">Выбрано: %1$d · освободится %2$s</string>
+    <string name="cleanup_clean">Очистить</string>
+    <string name="cleanup_confirm_trash">Переместить в корзину объектов: %1$d?</string>
+    <string name="cleanup_confirm_perm">Удалить навсегда объектов: %1$d?</string>
+    <string name="cleanup_task">Очистка: объектов %1$d</string>
+    <string name="cleanup_done">Убрано: %1$d · освобождено %2$s</string>
 </resources>

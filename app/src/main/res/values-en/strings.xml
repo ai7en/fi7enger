@@ -369,4 +369,21 @@
     <string name="type_sftp">SFTP</string>
     <string name="type_webdav">WebDAV</string>
     <string name="field_url">Address (https://…)</string>
+    <string name="cleanup_open">Clean up</string>
+    <string name="cleanup_title">Smart cleanup</string>
+    <string name="cleanup_scanning">Looking for things to remove. Files scanned: %1$d</string>
+    <string name="cleanup_nothing">Nothing extra found</string>
+    <string name="cleanup_hint">Temporary files and empty folders are pre-selected. Choose the rest yourself.</string>
+    <string name="cleanup_kind_junk">Temporary files</string>
+    <string name="cleanup_kind_empty">Empty folders</string>
+    <string name="cleanup_kind_apk">APK installers</string>
+    <string name="cleanup_kind_old">Old downloads (over 90 days)</string>
+    <string name="cleanup_kind_large">Large files (200 MB and up)</string>
+    <string name="cleanup_group_info">%1$d items · %2$s</string>
+    <string name="cleanup_selected">Selected: %1$d · frees %2$s</string>
+    <string name="cleanup_clean">Clean up</string>
+    <string name="cleanup_confirm_trash">Move %1$d items to the trash?</string>
+    <string name="cleanup_confirm_perm">Delete %1$d items permanently?</string>
+    <string name="cleanup_task">Cleanup: %1$d items</string>
+    <string name="cleanup_done">Removed: %1$d · freed %2$s</string>
 </resources>

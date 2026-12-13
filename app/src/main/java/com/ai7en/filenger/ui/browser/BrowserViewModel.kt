@@ -675,6 +675,93 @@ class BrowserViewModel @Inject constructor(
         }
     }
 
+    // ---------- умная очистка ----------
+
+    data class CleanupState(
+        val running: Boolean = false,
+        val scanned: Int = 0,
+        val groups: Map<com.ai7en.filenger.data.CleanupKind, List<com.ai7en.filenger.data.CleanupItem>> = emptyMap(),
+        val selected: Set<String> = emptySet(),
+        val finished: Boolean = false,
+    ) {
+        val selectedItems get() = groups.values.flatten().filter { it.path in selected }
+    }
+
+    private val cleanupScanner = com.ai7en.filenger.data.CleanupScanner()
+    private val _cleanup = MutableStateFlow(CleanupState())
+    val cleanupState: StateFlow<CleanupState> = _cleanup.asStateFlow()
+    private var cleanupJob: Job? = null
+
+    fun trashEnabled() = settings.useTrash
+
+    fun scanCleanup() {
+        cleanupJob?.cancel()
+        cleanupJob = viewModelScope.launch {
+            _cleanup.value = CleanupState(running = true)
+            val groups = try {
+                cleanupScanner.scan(
+                    android.os.Environment.getExternalStorageDirectory(),
+                    File(android.os.Environment.getExternalStorageDirectory(), ".Filenger-trash"),
+                    settings.protectedDirs,
+                ) { n -> _cleanup.update { it.copy(scanned = n) } }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                emptyMap()
+            }
+            // Заранее отмечены только безопасные группы; остальное пользователь выбирает сам.
+            val pre = listOf(com.ai7en.filenger.data.CleanupKind.Junk, com.ai7en.filenger.data.CleanupKind.Empty)
+                .flatMap { groups[it].orEmpty() }.map { it.path }.toSet()
+            _cleanup.value = CleanupState(groups = groups, selected = pre, finished = true)
+        }
+    }
+
+    fun cancelCleanup() {
+        cleanupJob?.cancel()
+        _cleanup.value = CleanupState()
+    }
+
+    fun toggleCleanup(path: String) = _cleanup.update {
+        it.copy(selected = if (path in it.selected) it.selected - path else it.selected + path)
+    }
+
+    fun toggleCleanupGroup(kind: com.ai7en.filenger.data.CleanupKind) = _cleanup.update { st ->
+        val paths = st.groups[kind].orEmpty().map { it.path }.toSet()
+        st.copy(selected = if (st.selected.containsAll(paths)) st.selected - paths else st.selected + paths)
+    }
+
+    fun runCleanup() {
+        val items = _cleanup.value.selectedItems
+        if (items.isEmpty()) return
+        val toTrash = settings.useTrash
+        tasks.submit(context.getString(R.string.cleanup_task, items.size)) {
+            val steps = mutableListOf<OperationJournal.Step>()
+            var freed = 0L
+            var failed = 0
+            items.forEachIndexed { i, item ->
+                detail(item.name)
+                try {
+                    val size = if (item.isDir) 0L else item.size
+                    if (toTrash) steps += OperationJournal.Step.Trash(trash.moveToTrash(item.path))
+                    else if (!File(item.path).deleteRecursively()) throw java.io.IOException(item.name)
+                    freed += size
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Throwable) {
+                    failed++
+                }
+                progress((i + 1f) / items.size)
+            }
+            if (steps.isNotEmpty()) journal.record(context.getString(R.string.journal_delete, steps.size), steps)
+            detail(context.getString(R.string.cleanup_done, items.size - failed, formatBytesShort(freed)))
+        }
+        // Убираем обработанное из списка, чтобы диалог не показывал уже удалённое.
+        val gone = items.map { it.path }.toSet()
+        _cleanup.update { st ->
+            st.copy(groups = st.groups.mapValues { (_, l) -> l.filter { it.path !in gone } }.filterValues { it.isNotEmpty() }, selected = emptySet())
+        }
+    }
+
     private val _dups = MutableStateFlow(DupState())
     val dupState: StateFlow<DupState> = _dups.asStateFlow()
     private var dupJob: Job? = null

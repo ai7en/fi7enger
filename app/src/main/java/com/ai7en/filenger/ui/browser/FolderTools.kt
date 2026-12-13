@@ -43,6 +43,8 @@ import com.ai7en.filenger.ui.components.GlassDialog
 import com.ai7en.filenger.ui.components.GlassTextButton
 import com.ai7en.filenger.ui.components.GlassTextField
 import com.ai7en.filenger.ui.components.GlassChip
+import com.ai7en.filenger.ui.components.GlassAlertDialog
+import com.ai7en.filenger.ui.components.GlassButton
 import kotlinx.coroutines.delay
 
 private fun filterLabel(f: SearchFilter): Int = when (f) {
@@ -175,7 +177,7 @@ private fun ResultRow(f: VFile, onClick: () -> Unit) {
 
 /** Что занимает место в открытой папке: самые тяжёлые элементы сверху, папку можно открыть. */
 @Composable
-fun AnalyzeDialog(vm: BrowserViewModel, onDuplicates: () -> Unit, onDismiss: () -> Unit) {
+fun AnalyzeDialog(vm: BrowserViewModel, onDuplicates: () -> Unit, onCleanup: () -> Unit, onDismiss: () -> Unit) {
     val state by vm.analyzeState.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.analyze() }
     DisposableEffect(Unit) { onDispose { vm.cancelAnalyze() } }
@@ -211,9 +213,100 @@ fun AnalyzeDialog(vm: BrowserViewModel, onDuplicates: () -> Unit, onDismiss: () 
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                GlassTextButton(onCleanup) { Text(stringResource(R.string.cleanup_open)) }
                 GlassTextButton(onDuplicates) { Text(stringResource(R.string.duplicates_title)) }
                 GlassTextButton(onDismiss) { Text(stringResource(R.string.action_close)) }
             }
         }
+    }
+}
+
+
+private fun cleanupTitle(kind: com.ai7en.filenger.data.CleanupKind) = when (kind) {
+    com.ai7en.filenger.data.CleanupKind.Junk -> R.string.cleanup_kind_junk
+    com.ai7en.filenger.data.CleanupKind.Empty -> R.string.cleanup_kind_empty
+    com.ai7en.filenger.data.CleanupKind.Apk -> R.string.cleanup_kind_apk
+    com.ai7en.filenger.data.CleanupKind.OldDownloads -> R.string.cleanup_kind_old
+    com.ai7en.filenger.data.CleanupKind.Large -> R.string.cleanup_kind_large
+}
+
+/** Умная очистка: найденное сгруппировано по причинам, удаляется только выбранное. */
+@Composable
+fun CleanupDialog(vm: BrowserViewModel, trashOn: Boolean, onDismiss: () -> Unit) {
+    val st by vm.cleanupState.collectAsStateWithLifecycle()
+    var confirm by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { vm.scanCleanup() }
+    DisposableEffect(Unit) { onDispose { vm.cancelCleanup() } }
+
+    val selected = st.selectedItems
+    val freed = selected.filter { !it.isDir }.sumOf { it.size }
+
+    GlassDialog(onDismiss) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(stringResource(R.string.cleanup_title), style = MaterialTheme.typography.titleLarge)
+            if (st.running) {
+                LinearProgressIndicator(Modifier.fillMaxWidth().clip(CircleShape))
+                Text(stringResource(R.string.cleanup_scanning, st.scanned), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else if (st.groups.isEmpty()) {
+                Text(stringResource(R.string.cleanup_nothing), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                Text(stringResource(R.string.cleanup_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                st.groups.forEach { (kind, list) ->
+                    item(key = "h-$kind") {
+                        val all = list.all { it.path in st.selected }
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { vm.toggleCleanupGroup(kind) },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            androidx.compose.material3.Checkbox(all, { vm.toggleCleanupGroup(kind) })
+                            Column(Modifier.weight(1f)) {
+                                Text(stringResource(cleanupTitle(kind)), style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    stringResource(R.string.cleanup_group_info, list.size, formatSize(list.filter { !it.isDir }.sumOf { it.size })),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                    items(list, key = { "i-" + it.path }) { item ->
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { vm.toggleCleanup(item.path) }.padding(start = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            androidx.compose.material3.Checkbox(item.path in st.selected, { vm.toggleCleanup(item.path) })
+                            Column(Modifier.weight(1f)) {
+                                Text(item.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    item.path.substringBeforeLast('/'),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            if (!item.isDir) Text(formatSize(item.size), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 8.dp))
+                        }
+                    }
+                }
+            }
+            if (selected.isNotEmpty()) {
+                Text(stringResource(R.string.cleanup_selected, selected.size, formatSize(freed)), style = MaterialTheme.typography.bodyMedium)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                GlassTextButton(onDismiss) { Text(stringResource(R.string.action_close)) }
+                GlassButton({ confirm = true }, enabled = selected.isNotEmpty()) { Text(stringResource(R.string.cleanup_clean)) }
+            }
+        }
+    }
+    if (confirm) {
+        GlassAlertDialog(
+            onDismissRequest = { confirm = false },
+            text = { Text(stringResource(if (trashOn) R.string.cleanup_confirm_trash else R.string.cleanup_confirm_perm, selected.size)) },
+            confirmButton = { GlassButton({ confirm = false; vm.runCleanup() }) { Text(stringResource(R.string.cleanup_clean)) } },
+            dismissButton = { GlassTextButton({ confirm = false }) { Text(stringResource(R.string.action_cancel)) } },
+        )
     }
 }

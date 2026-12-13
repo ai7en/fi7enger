@@ -368,7 +368,9 @@ fun BrowserScreen(
     var showAnalyze by remember { mutableStateOf(false) }
     if (showSearch) SearchDialog(vm) { showSearch = false }
     var showDuplicates by remember { mutableStateOf(false) }
-    if (showAnalyze) AnalyzeDialog(vm, onDuplicates = { showAnalyze = false; showDuplicates = true }) { showAnalyze = false }
+    var showCleanup by remember { mutableStateOf(false) }
+    if (showAnalyze) AnalyzeDialog(vm, onDuplicates = { showAnalyze = false; showDuplicates = true }, onCleanup = { showAnalyze = false; showCleanup = true }) { showAnalyze = false }
+    if (showCleanup) CleanupDialog(vm, trashOn = vm.trashEnabled()) { showCleanup = false }
     if (showDuplicates) DuplicatesDialog(vm) { showDuplicates = false }
     val listState = rememberLazyListState()
     val gridState = rememberLazyGridState()
