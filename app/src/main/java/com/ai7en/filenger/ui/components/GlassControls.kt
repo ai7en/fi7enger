@@ -397,6 +397,7 @@ fun GlassDropdownMenu(
                         transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
                     }
                     .glassPanel(shape)
+                    .width(androidx.compose.foundation.layout.IntrinsicSize.Max)
                     .heightIn(max = 480.dp)
                     .verticalScroll(androidx.compose.foundation.rememberScrollState()),
                 content = content,
