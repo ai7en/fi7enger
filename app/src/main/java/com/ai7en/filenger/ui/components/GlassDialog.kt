@@ -50,7 +50,9 @@ fun GlassDialog(onDismissRequest: () -> Unit, content: @Composable ColumnScope.(
         }
         Column(
             Modifier
-                .glassPanel(shape)
+                .shadow(24.dp, shape, ambientColor = glass.shadow, spotColor = glass.shadow)
+                .clip(shape)
+                .background(if (com.ai7en.filenger.ui.theme.LocalGradients.current) Brush.verticalGradient(listOf(surface.copy(alpha = 0.97f), surface.copy(alpha = 0.92f))) else androidx.compose.ui.graphics.SolidColor(surface.copy(alpha = 0.97f)))
                 .drawBehind {
                     drawCircle(
                         brush = Brush.radialGradient(
@@ -61,7 +63,8 @@ fun GlassDialog(onDismissRequest: () -> Unit, content: @Composable ColumnScope.(
                         radius = size.width * 0.9f,
                         center = Offset(size.width * 0.1f, 0f),
                     )
-                },
+                }
+                .border(BorderStroke(1.dp, glassEdge()), shape),
             content = content,
         )
     }

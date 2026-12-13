@@ -39,6 +39,10 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.asFrameworkPaint
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.draw.shadow
@@ -343,10 +347,26 @@ fun Modifier.glassPanel(shape: RoundedCornerShape): Modifier {
     val useBlur = hazeState != null && blurSupported && !clay && !LocalSimpleGlass.current
     val light = background.luminance() > 0.5f
     val tintAlpha = LocalGlassTint.current
-    var m = if (clay || useBlur) {
-        this.shadow(if (clay) 12.dp else 16.dp, shape, ambientColor = glass.shadow, spotColor = glass.shadow)
-    } else this
-    m = m.clip(shape)
+    val shadowColor = glass.shadow.copy(alpha = maxOf(glass.shadow.alpha, if (light) 0.30f else 0.55f))
+    // Собственная скруглённая тень рисуется только снаружи панели, поэтому не просвечивает через стекло.
+    var m = this.drawBehind {
+        val r = shape.topStart.toPx(size, this)
+        val path = androidx.compose.ui.graphics.Path().apply {
+            addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, size.width, size.height, r, r))
+        }
+        clipPath(path, androidx.compose.ui.graphics.ClipOp.Difference) {
+            drawIntoCanvas { canvas ->
+                val paint = androidx.compose.ui.graphics.Paint().apply {
+                    asFrameworkPaint().apply {
+                        isAntiAlias = true
+                        color = android.graphics.Color.argb(255, 0, 0, 0)
+                        setShadowLayer(14.dp.toPx(), 0f, 5.dp.toPx(), shadowColor.toArgb())
+                    }
+                }
+                canvas.drawRoundRect(0f, 0f, size.width, size.height, r, r, paint)
+            }
+        }
+    }.clip(shape)
     m = when {
         clay -> m.background(com.ai7en.filenger.ui.theme.fillBrush(glass.fillStrong, glass.fill))
         useBlur && hazeState != null && liquid -> m.hazeGlass(
