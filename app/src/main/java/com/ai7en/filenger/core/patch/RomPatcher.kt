@@ -326,8 +326,8 @@ object RomPatcher {
     }
 
     private fun xdelta(p: ByteArray, rom: File, out: File, progress: (Float) -> Unit) {
+        // Магическое число и версия занимают 4 байта, дальше идёт индикатор заголовка.
         val top = Reader(p, 4, p.size)
-        top.u8() // версия
         val hdr = top.u8()
         // Вторичное сжатие и свои таблицы кодов в патчах для ромов почти не встречаются.
         if (hdr and 0x03 != 0) throw PatchException(PatchError.Unsupported)
