@@ -7,6 +7,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
@@ -334,7 +335,10 @@ fun GlassChip(selected: Boolean, onClick: () -> Unit, label: String, modifier: M
     }
 }
 
-/** Выпадающее меню: прозрачный контейнер, внутри градиентная стеклянная панель с обводкой. */
+/**
+ * Выпадающее меню в стиле приложения. Собственный Popup без платформенной тени окна:
+ * вокруг панели оставлено поле под скруглённую тень, поверхность — как у карточек выбранного дизайна.
+ */
 @Composable
 fun GlassDropdownMenu(
     expanded: Boolean,
@@ -342,30 +346,63 @@ fun GlassDropdownMenu(
     modifier: Modifier = Modifier,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
-    val glass = LocalGlass.current
-    val scheme = MaterialTheme.colorScheme
+    if (!expanded) return
     val shape = RoundedCornerShape(24.dp)
-    DropdownMenu(
-        expanded = expanded,
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val padPx = with(density) { 16.dp.roundToPx() }
+    val gapPx = with(density) { 4.dp.roundToPx() }
+    val provider = remember(padPx, gapPx) {
+        object : androidx.compose.ui.window.PopupPositionProvider {
+            override fun calculatePosition(
+                anchorBounds: androidx.compose.ui.unit.IntRect,
+                windowSize: androidx.compose.ui.unit.IntSize,
+                layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+                popupContentSize: androidx.compose.ui.unit.IntSize,
+            ): androidx.compose.ui.unit.IntOffset {
+                val panelW = popupContentSize.width - 2 * padPx
+                var x = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Ltr) anchorBounds.left else anchorBounds.right - panelW
+                x = x.coerceIn(0, (windowSize.width - panelW).coerceAtLeast(0))
+                val panelH = popupContentSize.height - 2 * padPx
+                var y = anchorBounds.bottom + gapPx
+                if (y + panelH > windowSize.height) {
+                    val above = anchorBounds.top - gapPx - panelH
+                    y = if (above >= 0) above else (windowSize.height - panelH).coerceAtLeast(0)
+                }
+                return androidx.compose.ui.unit.IntOffset(x - padPx, y - padPx)
+            }
+        }
+    }
+    androidx.compose.ui.window.Popup(
+        popupPositionProvider = provider,
         onDismissRequest = onDismissRequest,
-        modifier = modifier
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        lerp(scheme.surface, scheme.primary, 0.12f),
-                        scheme.surface,
-                    ),
-                ),
-                shape,
+        properties = androidx.compose.ui.window.PopupProperties(focusable = true),
+    ) {
+        val view = androidx.compose.ui.platform.LocalView.current
+        androidx.compose.runtime.SideEffect {
+            // Платформенная тень окна рисовала прямоугольник с острыми углами вокруг меню.
+            view.elevation = 0f
+            (view.parent as? android.view.View)?.elevation = 0f
+        }
+        val appear = remember { androidx.compose.animation.core.Animatable(0f) }
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            appear.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow))
+        }
+        Box(Modifier.padding(16.dp)) {
+            androidx.compose.foundation.layout.Column(
+                modifier
+                    .graphicsLayer {
+                        val k = 0.92f + 0.08f * appear.value
+                        scaleX = k; scaleY = k
+                        alpha = appear.value.coerceIn(0f, 1f)
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
+                    }
+                    .glassPanel(shape)
+                    .heightIn(max = 480.dp)
+                    .verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                content = content,
             )
-            .border(BorderStroke(1.dp, glassEdge()), shape),
-        offset = DpOffset(0.dp, 4.dp),
-        shape = shape,
-        containerColor = Color.Transparent,
-        tonalElevation = 0.dp,
-        shadowElevation = 16.dp,
-        content = content,
-    )
+        }
+    }
 }
 
 /** Пункт выпадающего меню: единая высота, значок слева (или пустое место), выбранный — акцентом. */

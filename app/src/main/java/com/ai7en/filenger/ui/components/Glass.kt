@@ -327,3 +327,47 @@ private fun Modifier.glassBlur(
         progressive(progressive)
     },
 )
+
+/**
+ * Поверхность всплывающих панелей (меню): повторяет карточку выбранного дизайна — блюр на Soft Glass,
+ * линза на Liquid Glass, матовая глина на Soft Clay. Тень скруглена по форме панели.
+ */
+@Composable
+fun Modifier.glassPanel(shape: RoundedCornerShape): Modifier {
+    val glass = LocalGlass.current
+    val hazeState = LocalHazeState.current
+    val scheme = MaterialTheme.colorScheme
+    val background = scheme.background
+    val clay = glass.design == DesignStyle.SoftClay
+    val liquid = glass.design == DesignStyle.LiquidGlass
+    val useBlur = hazeState != null && blurSupported && !clay && !LocalSimpleGlass.current
+    val light = background.luminance() > 0.5f
+    val tintAlpha = LocalGlassTint.current
+    var m = if (clay || useBlur) {
+        this.shadow(if (clay) 12.dp else 16.dp, shape, ambientColor = glass.shadow, spotColor = glass.shadow)
+    } else this
+    m = m.clip(shape)
+    m = when {
+        clay -> m.background(com.ai7en.filenger.ui.theme.fillBrush(glass.fillStrong, glass.fill))
+        useBlur && hazeState != null && liquid -> m.hazeGlass(
+            input = HazeInput.Sources(state = hazeState, retention = HazeSourceRetention.ClearWhenUnavailable),
+            style = GlassStyle.clear.then {
+                tint(
+                    if (light) Color.White.copy(alpha = (tintAlpha + 0.40f).coerceAtMost(0.85f))
+                    else background.copy(alpha = (tintAlpha + 0.25f).coerceAtMost(0.85f)),
+                )
+                shape(shape)
+                specularIntensity(0.6f)
+                chromaticAberrationStrength(0f)
+            },
+        )
+        useBlur && hazeState != null -> m.glassBlur(hazeState, background, glass.fillStrong, 24.dp, 0.04f)
+        else -> m.background(
+            Brush.linearGradient(listOf(androidx.compose.ui.graphics.lerp(scheme.surface, scheme.primary, 0.12f), scheme.surface)),
+        )
+    }
+    if (liquid && !useBlur) {
+        m = m.background(Brush.linearGradient(0f to Color.White.copy(alpha = 0.20f), 0.5f to Color.Transparent, 1f to Color.White.copy(alpha = 0.08f)))
+    }
+    return m.border(BorderStroke(if (liquid) 1.2.dp else 1.dp, glassEdge()), shape)
+}
