@@ -46,3 +46,29 @@ fun openWith(context: Context, file: File) {
         Toast.makeText(context, R.string.open_with_none, Toast.LENGTH_SHORT).show()
     }
 }
+
+/** Приложения, которые согласны открыть этот файл (кроме самого Filenger): кандидаты в эмуляторы. */
+fun viewers(context: Context, file: File): List<android.content.pm.ResolveInfo> {
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+    val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase()) ?: "application/octet-stream"
+    val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
+    return context.packageManager.queryIntentActivities(view, 0)
+        .filter { it.activityInfo.packageName != context.packageName }
+        .distinctBy { it.activityInfo.packageName }
+}
+
+/** Открывает файл именно в указанном приложении; false, если оно не смогло его принять. */
+fun openInPackage(context: Context, file: File, pkg: String): Boolean {
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+    val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase()) ?: "application/octet-stream"
+    val view = Intent(Intent.ACTION_VIEW)
+        .setDataAndType(uri, mime)
+        .setPackage(pkg)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+    return try {
+        context.startActivity(view)
+        true
+    } catch (_: ActivityNotFoundException) {
+        false
+    }
+}

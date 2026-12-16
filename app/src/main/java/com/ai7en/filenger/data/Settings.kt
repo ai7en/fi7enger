@@ -81,6 +81,8 @@ data class AppSettings(
     val gridView: Boolean = false,
     /** Папки, закрытые биометрией внутри приложения (файлы не шифруются). */
     val protectedDirs: Set<String> = emptySet(),
+    /** Эмулятор по умолчанию для каждой консоли: ключ — имя консоли (gba, nes…), значение — пакет приложения. */
+    val emulators: Map<String, String> = emptyMap(),
     val customPalettes: List<CustomPalette> = emptyList(),
     val customPaletteId: String = "",
     val syncJobs: List<SyncJob> = emptyList(),
@@ -119,6 +121,7 @@ class SettingsRepository @Inject constructor(
         val recent = stringPreferencesKey("recent")
         val gridView = booleanPreferencesKey("grid_view")
         val protectedDirs = stringSetPreferencesKey("protected_dirs")
+        val emulators = stringSetPreferencesKey("emulators")
         val customPalettes = stringSetPreferencesKey("custom_palettes")
         val customPaletteId = stringPreferencesKey("custom_palette_id")
         val syncJobs = stringSetPreferencesKey("sync_jobs")
@@ -153,6 +156,7 @@ class SettingsRepository @Inject constructor(
             recent = (p[Keys.recent] ?: "").split('\n').filter { it.isNotEmpty() },
             gridView = p[Keys.gridView] ?: false,
             protectedDirs = p[Keys.protectedDirs] ?: emptySet(),
+            emulators = (p[Keys.emulators] ?: emptySet()).mapNotNull { e -> e.split("=", limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] } }.toMap(),
             customPalettes = (p[Keys.customPalettes] ?: emptySet()).mapNotNull { e ->
                 val parts = e.split('|')
                 if (parts.size != 3) return@mapNotNull null
@@ -265,6 +269,13 @@ class SettingsRepository @Inject constructor(
 
     suspend fun clearRecent() {
         context.dataStore.edit { it.remove(Keys.recent) }
+    }
+
+    suspend fun setEmulator(console: String, pkg: String?) {
+        context.dataStore.edit {
+            val cur = (it[Keys.emulators] ?: emptySet()).filterNot { e -> e.startsWith("$console=") }.toSet()
+            it[Keys.emulators] = if (pkg == null) cur else cur + "$console=$pkg"
+        }
     }
 
     suspend fun setProtected(path: String, on: Boolean) {

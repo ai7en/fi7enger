@@ -457,4 +457,19 @@
     <string name="fcmp_no_diff">Line diff unavailable: the files are binary or too different.</string>
     <string name="fcmp_skipped">identical lines: %1$d</string>
     <string name="fcmp_truncated">Only part of the differences is shown.</string>
+    <string name="action_rom_rename">Rename by ROM header</string>
+    <string name="romren_title">Rename by header</string>
+    <string name="romren_titlecase">Capitalize words only</string>
+    <string name="romren_region">Region (USA)</string>
+    <string name="romren_code">Game code [AXXE]</string>
+    <string name="romren_reading">Reading headers…</string>
+    <string name="romren_summary">To rename: %1$d · skipped (no title or unchanged): %2$d</string>
+    <string name="romren_skip">unchanged</string>
+    <string name="romren_apply">Rename</string>
+    <string name="action_emulate">Run in emulator</string>
+    <string name="action_pick_emulator">Choose emulator…</string>
+    <string name="emu_pick_title">Emulator for %1$s</string>
+    <string name="emu_none">No suitable apps found. Install an emulator that opens these files.</string>
+    <string name="emu_remember">Remember for %1$s</string>
+    <string name="emu_failed">Could not open the file in this emulator</string>
 </resources>

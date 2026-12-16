@@ -681,6 +681,12 @@ class BrowserViewModel @Inject constructor(
         }
     }
 
+    fun emulatorFor(console: com.ai7en.filenger.data.RomConsole): String? = settings.emulators[console.name.lowercase()]
+
+    fun setEmulator(console: com.ai7en.filenger.data.RomConsole, pkg: String?) {
+        viewModelScope.launch { settingsRepo.setEmulator(console.name.lowercase(), pkg) }
+    }
+
     fun cancelRomScan() {
         romJob?.cancel()
     }

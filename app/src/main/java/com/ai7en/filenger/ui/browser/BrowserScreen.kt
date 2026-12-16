@@ -15,6 +15,8 @@ import com.ai7en.filenger.ui.components.GlassChip
 import androidx.compose.material.icons.twotone.SwapHoriz
 import androidx.compose.material.icons.twotone.CompareArrows
 import androidx.compose.material.icons.twotone.VideogameAsset
+import androidx.compose.material.icons.twotone.PlayArrow
+import androidx.compose.material.icons.twotone.SportsEsports
 import androidx.compose.material.icons.twotone.SelectAll
 import androidx.compose.material.icons.twotone.PushPin
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -347,6 +349,27 @@ fun BrowserScreen(
     var showBatchConvert by remember { mutableStateOf(false) }
     var showActions by remember { mutableStateOf(false) }
     var showRoms by remember { mutableStateOf(false) }
+    var showRomRename by remember { mutableStateOf(false) }
+    var emuTarget by remember { mutableStateOf<VFile?>(null) }
+    if (showRomRename) RomRenameDialog(
+        files = vm.selectedFiles().filter { !it.isDir && com.ai7en.filenger.data.RomConsole.of(it.extension()) != null },
+        existing = state.items.map { it.name }.toSet(),
+        onApply = vm::renameMany,
+        onDismiss = { showRomRename = false },
+    )
+    emuTarget?.let { f ->
+        val console = com.ai7en.filenger.data.RomConsole.of(f.extension())
+        if (console != null) EmulatorPickerDialog(
+            file = File(f.path),
+            console = console,
+            onPicked = { pkg, remember ->
+                emuTarget = null
+                if (remember) vm.setEmulator(console, pkg)
+                if (!launchInEmulator(ctx, File(f.path), pkg)) android.widget.Toast.makeText(ctx, R.string.emu_failed, android.widget.Toast.LENGTH_SHORT).show()
+            },
+            onDismiss = { emuTarget = null },
+        )
+    }
     if (showRoms) RomLibraryDialog(vm) { showRoms = false }
     val fileCompare by vm.fileCompare.collectAsStateWithLifecycle()
     if (fileCompare != null) FileCompareDialog(vm) { vm.closeFileCompare() }
@@ -632,6 +655,14 @@ fun BrowserScreen(
             onBrowse = { optionsTarget = null; vm.openIso(f) },
             canPatch = state.isLocal && !state.nested && !f.isDir && com.ai7en.filenger.core.patch.RomPatcher.isPatch(f.name),
             onPatch = { optionsTarget = null; patchFile = f; patchRom = null },
+            canEmulate = state.isLocal && !state.nested && !f.isDir && com.ai7en.filenger.data.RomConsole.of(f.extension()) != null,
+            onEmulate = {
+                optionsTarget = null
+                val console = com.ai7en.filenger.data.RomConsole.of(f.extension())
+                val pkg = console?.let { vm.emulatorFor(it) }
+                if (!launchInEmulator(ctx, File(f.path), pkg)) emuTarget = f
+            },
+            onPickEmulator = { optionsTarget = null; emuTarget = f },
             tag = state.tags[f.path],
             onTag = { c -> vm.setTag(f.path, c) },
             canTag = state.isLocal && !state.nested,
@@ -680,6 +711,8 @@ fun BrowserScreen(
             showCut = !state.readOnly,
             archivesCount = archives.size,
             canConvert = converters.isNotEmpty(),
+            canRomRename = state.isLocal && !state.readOnly && files.any { !it.isDir && com.ai7en.filenger.data.RomConsole.of(it.extension()) != null },
+            onRomRename = { showActions = false; showRomRename = true },
             canCompareFiles = state.isLocal && files.size == 2 && files.none { it.isDir },
             onCompareFiles = { showActions = false; vm.compareFiles(files[0], files[1]) },
             onDismiss = { showActions = false },
@@ -1031,6 +1064,8 @@ private fun SelectionActionsDialog(
     canConvert: Boolean,
     canCompareFiles: Boolean,
     onCompareFiles: () -> Unit,
+    canRomRename: Boolean,
+    onRomRename: () -> Unit,
     onDismiss: () -> Unit,
     onSelectAll: () -> Unit,
     onInvert: () -> Unit,
@@ -1057,6 +1092,7 @@ private fun SelectionActionsDialog(
             OptionRow(Icons.TwoTone.ContentCopy, stringResource(R.string.action_copy), onCopy)
             if (showCut) OptionRow(Icons.TwoTone.ContentCut, stringResource(R.string.action_cut), onCut)
             OptionRow(Icons.TwoTone.DriveFileRenameOutline, stringResource(R.string.action_rename), onRename)
+            if (canRomRename) OptionRow(Icons.TwoTone.VideogameAsset, stringResource(R.string.action_rom_rename), onRomRename)
             if (canCompareFiles) OptionRow(Icons.TwoTone.CompareArrows, stringResource(R.string.action_compare_files), onCompareFiles)
             SectionHeader(stringResource(R.string.sel_group_archives))
             if (archivesCount > 0) OptionRow(Icons.TwoTone.Unarchive, stringResource(R.string.extract_action_count, archivesCount), onExtract)
@@ -1095,6 +1131,9 @@ private fun FileOptionsDialog(
     onBrowse: () -> Unit,
     canPatch: Boolean,
     onPatch: () -> Unit,
+    canEmulate: Boolean,
+    onEmulate: () -> Unit,
+    onPickEmulator: () -> Unit,
     onOpen: () -> Unit,
     onOpenWith: () -> Unit,
     onExtract: () -> Unit,
@@ -1120,6 +1159,10 @@ private fun FileOptionsDialog(
             if (canConvert) OptionRow(Icons.TwoTone.Autorenew, stringResource(R.string.action_convert), onConvert)
             if (canArchive) OptionRow(Icons.TwoTone.FolderZip, stringResource(R.string.action_archive), onArchive)
             if (canBrowse) OptionRow(Icons.TwoTone.FolderOpen, stringResource(R.string.action_browse_iso), onBrowse)
+            if (canEmulate) {
+                OptionRow(Icons.TwoTone.PlayArrow, stringResource(R.string.action_emulate), onEmulate)
+                OptionRow(Icons.TwoTone.SportsEsports, stringResource(R.string.action_pick_emulator), onPickEmulator)
+            }
             if (canPatch) OptionRow(Icons.TwoTone.Build, stringResource(R.string.action_patch), onPatch)
             if (canTag) {
                 Text(stringResource(R.string.tag_title), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 20.dp, top = 8.dp))

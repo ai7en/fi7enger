@@ -457,4 +457,19 @@
     <string name="fcmp_no_diff">Построчное сравнение недоступно: файлы двоичные или слишком разные.</string>
     <string name="fcmp_skipped">одинаковых строк: %1$d</string>
     <string name="fcmp_truncated">Показана только часть различий.</string>
+    <string name="action_rom_rename">Переименовать по заголовку ROM</string>
+    <string name="romren_title">Переименовать по заголовку</string>
+    <string name="romren_titlecase">Заглавные только в начале слов</string>
+    <string name="romren_region">Регион (USA)</string>
+    <string name="romren_code">Код игры [AXXE]</string>
+    <string name="romren_reading">Читаю заголовки…</string>
+    <string name="romren_summary">Будет переименовано: %1$d · пропущено (нет названия или без изменений): %2$d</string>
+    <string name="romren_skip">без изменений</string>
+    <string name="romren_apply">Переименовать</string>
+    <string name="action_emulate">Запустить в эмуляторе</string>
+    <string name="action_pick_emulator">Выбрать эмулятор…</string>
+    <string name="emu_pick_title">Эмулятор для %1$s</string>
+    <string name="emu_none">Подходящих приложений не найдено. Установите эмулятор, который открывает такие файлы.</string>
+    <string name="emu_remember">Запомнить для %1$s</string>
+    <string name="emu_failed">Не удалось открыть файл в этом эмуляторе</string>
 </resources>
