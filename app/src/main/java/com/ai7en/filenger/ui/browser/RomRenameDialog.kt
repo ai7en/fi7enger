@@ -68,8 +68,8 @@ private fun plan(
     // Имена переименовываемых файлов освобождаются: «A.gba → A.gba» не конфликт сам с собой.
     files.forEach { taken.remove(it.name) }
     return files.map { f ->
-        val info = headers[f.path]
-        val title = info?.title?.let { cleanTitle(it, titleCase) }.orEmpty()
+        val info = headers[f.path] ?: return@map RomRename(f, null)
+        val title = info.title?.let { cleanTitle(it, titleCase) }.orEmpty()
         if (title.isEmpty()) return@map RomRename(f, null)
         val ext = f.name.substringAfterLast('.', "")
         val base = buildString {
