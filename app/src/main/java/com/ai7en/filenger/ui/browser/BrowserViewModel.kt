@@ -641,6 +641,87 @@ class BrowserViewModel @Inject constructor(
         else -> "%d KB".format(b / 1024)
     }
 
+    // ---------- коллекция ROM ----------
+
+    private val romLibrary = com.ai7en.filenger.data.RomLibrary(File(context.filesDir, "rom_library.tsv"))
+    private val _roms = MutableStateFlow(com.ai7en.filenger.data.RomLibState())
+    val romState: StateFlow<com.ai7en.filenger.data.RomLibState> = _roms.asStateFlow()
+    private var romJob: Job? = null
+
+    /** Показывает сохранённый список сразу, а свежее сканирование идёт в фоне. */
+    fun openRomLibrary() {
+        if (_roms.value.entries.isEmpty()) {
+            viewModelScope.launch {
+                val cached = withContext(Dispatchers.IO) { romLibrary.readCache() }
+                if (cached != null && _roms.value.entries.isEmpty()) {
+                    val alive = withContext(Dispatchers.IO) { cached.second.filter { File(it.path).exists() } }
+                    _roms.update { it.copy(entries = alive, scannedAt = cached.first) }
+                }
+            }
+        }
+        rescanRoms()
+    }
+
+    fun rescanRoms() {
+        romJob?.cancel()
+        romJob = viewModelScope.launch {
+            _roms.update { it.copy(scanning = true, dirs = 0) }
+            try {
+                val root = android.os.Environment.getExternalStorageDirectory()
+                val list = romLibrary.scan(root, File(root, ".Filenger-trash"), { isProtectedPath(it) }) { dirs, found ->
+                    // Пока идёт скан, старый список не заменяем частичным: он не должен «худеть» на глазах.
+                    _roms.update { if (it.scannedAt == 0L) it.copy(dirs = dirs, entries = found) else it.copy(dirs = dirs) }
+                }
+                val now = System.currentTimeMillis()
+                withContext(Dispatchers.IO) { romLibrary.writeCache(list, now) }
+                _roms.value = com.ai7en.filenger.data.RomLibState(list, false, 0, now)
+            } finally {
+                _roms.update { it.copy(scanning = false) }
+            }
+        }
+    }
+
+    fun cancelRomScan() {
+        romJob?.cancel()
+    }
+
+    // ---------- сравнение двух файлов ----------
+
+    data class FileCompareState(
+        val a: VFile,
+        val b: VFile,
+        val running: Boolean = true,
+        val progress: Float = 0f,
+        val result: com.ai7en.filenger.data.FileCompareResult? = null,
+        val error: String? = null,
+    )
+
+    private val _fileCompare = MutableStateFlow<FileCompareState?>(null)
+    val fileCompare: StateFlow<FileCompareState?> = _fileCompare.asStateFlow()
+    private var compareJob: Job? = null
+
+    fun compareFiles(a: VFile, b: VFile) {
+        compareJob?.cancel()
+        _fileCompare.value = FileCompareState(a, b)
+        compareJob = viewModelScope.launch {
+            try {
+                val r = com.ai7en.filenger.data.FileComparer.compare(File(a.path), File(b.path)) { p ->
+                    _fileCompare.update { it?.copy(progress = p) }
+                }
+                _fileCompare.update { it?.copy(running = false, progress = 1f, result = r) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                _fileCompare.update { it?.copy(running = false, error = e.message ?: e.javaClass.simpleName) }
+            }
+        }
+    }
+
+    fun closeFileCompare() {
+        compareJob?.cancel()
+        _fileCompare.value = null
+    }
+
     fun cancelSearch() {
         searchJob?.cancel()
         _search.value = SearchState()

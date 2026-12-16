@@ -13,6 +13,8 @@ import androidx.compose.foundation.background
 import androidx.compose.material.icons.twotone.FolderOpen
 import com.ai7en.filenger.ui.components.GlassChip
 import androidx.compose.material.icons.twotone.SwapHoriz
+import androidx.compose.material.icons.twotone.CompareArrows
+import androidx.compose.material.icons.twotone.VideogameAsset
 import androidx.compose.material.icons.twotone.SelectAll
 import androidx.compose.material.icons.twotone.PushPin
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -344,6 +346,10 @@ fun BrowserScreen(
     var showCompare by remember { mutableStateOf(false) }
     var showBatchConvert by remember { mutableStateOf(false) }
     var showActions by remember { mutableStateOf(false) }
+    var showRoms by remember { mutableStateOf(false) }
+    if (showRoms) RomLibraryDialog(vm) { showRoms = false }
+    val fileCompare by vm.fileCompare.collectAsStateWithLifecycle()
+    if (fileCompare != null) FileCompareDialog(vm) { vm.closeFileCompare() }
     var extractFiles by remember { mutableStateOf<List<VFile>?>(null) }
     if (showBatchConvert) {
         val files = vm.selectedFiles()
@@ -502,7 +508,7 @@ fun BrowserScreen(
                 .padding(horizontal = 16.dp),
         ) {
             Spacer(Modifier.size(8.dp))
-            HeaderCard(state, vm::up, vm::refresh, vm::setSort, vm::toggleFoldersFirst, { showSearch = true }, { showAnalyze = true }, { showRecent = true }, vm::toggleGrid, { showCompare = true }, { showJournal = true }, { p -> guarded(p) { vm.goTo(p) } }, vm::togglePin)
+            HeaderCard(state, vm::up, vm::refresh, vm::setSort, vm::toggleFoldersFirst, { showSearch = true }, { showAnalyze = true }, { showRecent = true }, vm::toggleGrid, { showCompare = true }, { showJournal = true }, { showRoms = true }, { p -> guarded(p) { vm.goTo(p) } }, vm::togglePin)
             Spacer(Modifier.size(8.dp))
             TabStrip(tabs, vm::selectTab, vm::closeTab, vm::newTab)
             val usedTags = state.tags.values.toSet().sorted()
@@ -674,6 +680,8 @@ fun BrowserScreen(
             showCut = !state.readOnly,
             archivesCount = archives.size,
             canConvert = converters.isNotEmpty(),
+            canCompareFiles = state.isLocal && files.size == 2 && files.none { it.isDir },
+            onCompareFiles = { showActions = false; vm.compareFiles(files[0], files[1]) },
             onDismiss = { showActions = false },
             onSelectAll = { showActions = false; vm.selectAll() },
             onInvert = { showActions = false; vm.invertSelection() },
@@ -755,6 +763,7 @@ private fun HeaderCard(
     onGrid: () -> Unit,
     onCompare: () -> Unit,
     onJournal: () -> Unit,
+    onRoms: () -> Unit,
     onPinnedGo: (String) -> Unit,
     onUnpin: (String) -> Unit,
 ) {
@@ -817,6 +826,7 @@ private fun HeaderCard(
                     GlassMenuItem(stringResource(R.string.menu_journal), { menu = false; onJournal() }, Icons.TwoTone.Restore)
                     GlassMenuItem(stringResource(R.string.menu_compare), { menu = false; onCompare() }, Icons.TwoTone.SwapHoriz)
                     GlassMenuItem(stringResource(R.string.menu_analyze), { menu = false; onAnalyze() }, Icons.TwoTone.DonutLarge)
+                    GlassMenuItem(stringResource(R.string.menu_roms), { menu = false; onRoms() }, Icons.TwoTone.VideogameAsset)
                     GlassMenuDivider()
                     GlassMenuItem(stringResource(R.string.action_refresh), { menu = false; onRefresh() }, Icons.TwoTone.Refresh)
                 }
@@ -1019,6 +1029,8 @@ private fun SelectionActionsDialog(
     showCut: Boolean,
     archivesCount: Int,
     canConvert: Boolean,
+    canCompareFiles: Boolean,
+    onCompareFiles: () -> Unit,
     onDismiss: () -> Unit,
     onSelectAll: () -> Unit,
     onInvert: () -> Unit,
@@ -1045,6 +1057,7 @@ private fun SelectionActionsDialog(
             OptionRow(Icons.TwoTone.ContentCopy, stringResource(R.string.action_copy), onCopy)
             if (showCut) OptionRow(Icons.TwoTone.ContentCut, stringResource(R.string.action_cut), onCut)
             OptionRow(Icons.TwoTone.DriveFileRenameOutline, stringResource(R.string.action_rename), onRename)
+            if (canCompareFiles) OptionRow(Icons.TwoTone.CompareArrows, stringResource(R.string.action_compare_files), onCompareFiles)
             SectionHeader(stringResource(R.string.sel_group_archives))
             if (archivesCount > 0) OptionRow(Icons.TwoTone.Unarchive, stringResource(R.string.extract_action_count, archivesCount), onExtract)
             OptionRow(Icons.TwoTone.FolderZip, stringResource(R.string.action_archive), onArchive)

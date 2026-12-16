@@ -58,7 +58,7 @@ fun PropertiesDialog(file: VFile, local: File?, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val extra by produceState<List<Pair<Int, String>>>(emptyList(), file.path) {
-        value = withContext(Dispatchers.IO) { collectInfo(file, local) }
+        value = withContext(Dispatchers.IO) { collectInfo(file, local, ctx) }
     }
     val folderSize by produceState<Long?>(null, file.path) {
         value = if (file.isDir && local != null) withContext(Dispatchers.IO) {
@@ -100,7 +100,7 @@ fun PropertiesDialog(file: VFile, local: File?, onDismiss: () -> Unit) {
                 Spacer(Modifier.size(8.dp))
                 Text(stringResource(R.string.props_checksum), style = MaterialTheme.typography.titleSmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("MD5", "SHA-1", "SHA-256").forEach { a ->
+                    listOf("CRC32", "MD5", "SHA-1", "SHA-256").forEach { a ->
                         GlassChip(algo == a, { if (!running) { algo = a; hash = null } }, a)
                     }
                 }
@@ -114,7 +114,8 @@ fun PropertiesDialog(file: VFile, local: File?, onDismiss: () -> Unit) {
                         job = scope.launch {
                             val result = withContext(Dispatchers.IO) {
                                 runCatching {
-                                    val md = MessageDigest.getInstance(algo)
+                                    val md = if (algo == "CRC32") null else MessageDigest.getInstance(algo)
+                                    val crc = java.util.zip.CRC32()
                                     val total = local.length().coerceAtLeast(1)
                                     var done = 0L
                                     local.inputStream().use { i ->
@@ -122,12 +123,12 @@ fun PropertiesDialog(file: VFile, local: File?, onDismiss: () -> Unit) {
                                         while (true) {
                                             val n = i.read(buf)
                                             if (n < 0) break
-                                            md.update(buf, 0, n)
+                                            if (md != null) md.update(buf, 0, n) else crc.update(buf, 0, n)
                                             done += n
                                             progress = done.toFloat() / total
                                         }
                                     }
-                                    hexOf(md.digest())
+                                    if (md != null) hexOf(md.digest()) else "%08x".format(crc.value)
                                 }
                             }
                             hash = result.getOrElse { it.message ?: "error" }
@@ -177,9 +178,33 @@ private fun Row(modifier: Modifier, horizontalArrangement: Arrangement.Horizonta
 }
 
 /** Метаданные медиа: размер картинки, длительность, разрешение видео. */
-private fun collectInfo(file: VFile, local: File?): List<Pair<Int, String>> {
+private fun collectInfo(file: VFile, local: File?, ctx: Context): List<Pair<Int, String>> {
     if (local == null || !local.isFile) return emptyList()
     val out = ArrayList<Pair<Int, String>>()
+    com.ai7en.filenger.core.rom.RomHeader.read(local)?.let { rom ->
+        out += R.string.props_rom_system to rom.system
+        rom.title?.let { out += R.string.props_rom_title to it }
+        rom.code?.let { out += R.string.props_rom_code to it }
+        rom.region?.let {
+            out += R.string.props_rom_region to ctx.getString(
+                when (it) {
+                    com.ai7en.filenger.core.rom.RomRegion.Japan -> R.string.region_japan
+                    com.ai7en.filenger.core.rom.RomRegion.Usa -> R.string.region_usa
+                    com.ai7en.filenger.core.rom.RomRegion.Europe -> R.string.region_europe
+                    com.ai7en.filenger.core.rom.RomRegion.World -> R.string.region_world
+                    com.ai7en.filenger.core.rom.RomRegion.Korea -> R.string.region_korea
+                    com.ai7en.filenger.core.rom.RomRegion.China -> R.string.region_china
+                    com.ai7en.filenger.core.rom.RomRegion.Other -> R.string.region_other
+                },
+            )
+        }
+        rom.version?.let { out += R.string.props_rom_version to it }
+        rom.hardware?.let { out += R.string.props_rom_hardware to it }
+        rom.declaredSize?.let {
+            out += R.string.props_rom_declared to (formatSize(it) + " · " + ctx.getString(if (it == local.length() || it == local.length() - 512) R.string.rom_size_match else R.string.rom_size_differs))
+        }
+        rom.headerOk?.let { out += R.string.props_rom_header to ctx.getString(if (it) R.string.rom_check_ok else R.string.rom_check_bad) }
+    }
     when (file.kind()) {
         FileKind.Image -> runCatching {
             val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
