@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ai7en.filenger.R
 import com.ai7en.filenger.core.fs.VFile
-import com.ai7en.filenger.data.DiffKind
+import com.ai7en.filenger.data.LineDiffKind
 import com.ai7en.filenger.ui.components.GlassDialog
 import com.ai7en.filenger.ui.components.GlassTextButton
 import java.text.DateFormat
@@ -69,18 +69,18 @@ fun FileCompareDialog(vm: BrowserViewModel, onDismiss: () -> Unit) {
                         ) {
                             itemsIndexed(diff) { _, line ->
                                 val (bg, mark) = when (line.kind) {
-                                    DiffKind.Added -> Color(0xFF4CAF50).copy(alpha = 0.22f) to "+ "
-                                    DiffKind.Removed -> Color(0xFFE5484D).copy(alpha = 0.22f) to "− "
+                                    LineDiffKind.Added -> Color(0xFF4CAF50).copy(alpha = 0.22f) to "+ "
+                                    LineDiffKind.Removed -> Color(0xFFE5484D).copy(alpha = 0.22f) to "− "
                                     else -> Color.Transparent to "  "
                                 }
                                 Text(
-                                    if (line.kind == DiffKind.Skipped) "… " + stringResource(R.string.fcmp_skipped, line.text.toInt()) else mark + line.text,
+                                    if (line.kind == LineDiffKind.Skipped) "… " + stringResource(R.string.fcmp_skipped, line.text.toInt()) else mark + line.text,
                                     Modifier.fillMaxWidth().background(bg).padding(horizontal = 10.dp, vertical = 2.dp),
                                     fontFamily = FontFamily.Monospace,
                                     fontSize = 12.sp,
                                     maxLines = 3,
                                     overflow = TextOverflow.Ellipsis,
-                                    color = if (line.kind == DiffKind.Skipped) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                                    color = if (line.kind == LineDiffKind.Skipped) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                                 )
                             }
                         }

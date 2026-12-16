@@ -11,10 +11,10 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
-enum class DiffKind { Same, Added, Removed, Skipped }
+enum class LineDiffKind { Same, Added, Removed, Skipped }
 
-/** Для [DiffKind.Skipped] в [text] лежит число свёрнутых одинаковых строк. */
-data class DiffLine(val kind: DiffKind, val text: String)
+/** Для [LineDiffKind.Skipped] в [text] лежит число свёрнутых одинаковых строк. */
+data class DiffLine(val kind: LineDiffKind, val text: String)
 
 class FileCompareResult(
     val sizeA: Long,
@@ -111,35 +111,35 @@ object FileComparer {
             t[i][j] = if (ma[i] == mb[j]) t[i + 1][j + 1] + 1 else max(t[i + 1][j], t[i][j + 1])
         }
         val ops = ArrayList<DiffLine>()
-        for (i in 0 until start) ops += DiffLine(DiffKind.Same, a[i])
+        for (i in 0 until start) ops += DiffLine(LineDiffKind.Same, a[i])
         var i = 0
         var j = 0
         while (i < n && j < m) {
             when {
-                ma[i] == mb[j] -> { ops += DiffLine(DiffKind.Same, ma[i]); i++; j++ }
-                t[i + 1][j] >= t[i][j + 1] -> { ops += DiffLine(DiffKind.Removed, ma[i]); i++ }
-                else -> { ops += DiffLine(DiffKind.Added, mb[j]); j++ }
+                ma[i] == mb[j] -> { ops += DiffLine(LineDiffKind.Same, ma[i]); i++; j++ }
+                t[i + 1][j] >= t[i][j + 1] -> { ops += DiffLine(LineDiffKind.Removed, ma[i]); i++ }
+                else -> { ops += DiffLine(LineDiffKind.Added, mb[j]); j++ }
             }
         }
-        while (i < n) { ops += DiffLine(DiffKind.Removed, ma[i]); i++ }
-        while (j < m) { ops += DiffLine(DiffKind.Added, mb[j]); j++ }
-        for (k in endA until a.size) ops += DiffLine(DiffKind.Same, a[k])
+        while (i < n) { ops += DiffLine(LineDiffKind.Removed, ma[i]); i++ }
+        while (j < m) { ops += DiffLine(LineDiffKind.Added, mb[j]); j++ }
+        for (k in endA until a.size) ops += DiffLine(LineDiffKind.Same, a[k])
 
         // Оставляем изменения и по две строки вокруг; остальное сворачиваем.
         val keep = BooleanArray(ops.size)
-        for (k in ops.indices) if (ops[k].kind != DiffKind.Same) {
+        for (k in ops.indices) if (ops[k].kind != LineDiffKind.Same) {
             for (d in -2..2) ops.getOrNull(k + d)?.let { keep[k + d] = true }
         }
         val out = ArrayList<DiffLine>()
         var skipped = 0
         for (k in ops.indices) {
             if (keep[k]) {
-                if (skipped > 0) { out += DiffLine(DiffKind.Skipped, skipped.toString()); skipped = 0 }
+                if (skipped > 0) { out += DiffLine(LineDiffKind.Skipped, skipped.toString()); skipped = 0 }
                 out += ops[k]
             } else skipped++
             if (out.size >= OUT_LIMIT) return out to true
         }
-        if (skipped > 0) out += DiffLine(DiffKind.Skipped, skipped.toString())
+        if (skipped > 0) out += DiffLine(LineDiffKind.Skipped, skipped.toString())
         return out to false
     }
 }
