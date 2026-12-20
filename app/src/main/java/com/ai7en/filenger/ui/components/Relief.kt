@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
@@ -168,4 +169,16 @@ fun GlassSlider(
             }
         },
     )
+}
+
+/**
+ * Прокручиваемые ряды обрезают содержимое по своим границам и режут тени. Модификатор расширяет область
+ * на [h]/[v] во все стороны, а размер для родителя оставляет прежним: внутри ряда нужен такой же padding.
+ */
+fun Modifier.reliefBleed(h: Dp, v: Dp): Modifier = this.layout { measurable, c ->
+    val hp = h.roundToPx()
+    val vp = v.roundToPx()
+    val w = if (c.hasBoundedWidth) c.maxWidth + 2 * hp else c.minWidth
+    val p = measurable.measure(androidx.compose.ui.unit.Constraints(minWidth = w, maxWidth = w, minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
+    layout(if (c.hasBoundedWidth) c.maxWidth else p.width, (p.height - 2 * vp).coerceAtLeast(0)) { p.place(-hp, -vp) }
 }

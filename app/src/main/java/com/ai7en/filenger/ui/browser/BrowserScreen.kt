@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import com.ai7en.filenger.ui.components.reliefBleed
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -1234,8 +1235,11 @@ private fun TabStrip(
 ) {
     val local = stringResource(R.string.files_local)
     val closeText = stringResource(R.string.tab_close)
+    val relief = com.ai7en.filenger.ui.components.isRelief()
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        (if (relief) Modifier.reliefBleed(16.dp, 16.dp) else Modifier)
+            .fillMaxWidth().horizontalScroll(rememberScrollState())
+            .then(if (relief) Modifier.padding(horizontal = 16.dp, vertical = 16.dp) else Modifier),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
