@@ -44,7 +44,7 @@ fun GlassDialog(onDismissRequest: () -> Unit, content: @Composable ColumnScope.(
         // Рельеф: непрозрачная выпуклая панель; поле вокруг оставлено под тени, окно диалога их не обрежет.
         Dialog(onDismissRequest = onDismissRequest) {
             Box(Modifier.padding(16.dp)) {
-                Column(Modifier.reliefShadow(shape, large = true), content = content)
+                Column(Modifier.reliefShadow(shape, large = true).padding(8.dp).reliefInset(RoundedCornerShape(26.dp)), content = content)
             }
         }
         return
