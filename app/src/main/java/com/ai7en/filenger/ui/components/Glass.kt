@@ -359,7 +359,10 @@ private fun Modifier.glassBlur(
 @Composable
 fun Modifier.glassPanel(shape: RoundedCornerShape): Modifier {
     val glass = LocalGlass.current
-    if (glass.design == DesignStyle.Relief) return this.reliefShadow(shape, large = true)
+    if (glass.design == DesignStyle.Relief) {
+        // Выпуклая панель с вдавленным «лотком» внутри: пункты меню лежат в нём выпуклыми плашками.
+        return this.reliefShadow(shape, large = true).padding(8.dp).reliefInset(RoundedCornerShape(18.dp))
+    }
     val hazeState = LocalHazeState.current
     val scheme = MaterialTheme.colorScheme
     val background = scheme.background
