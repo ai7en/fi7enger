@@ -96,14 +96,16 @@ private fun ReliefButton(onClick: () -> Unit, modifier: Modifier, enabled: Boole
         modifier
             .padding(6.dp)
             .sizeIn(minHeight = 48.dp)
-            .alpha(if (enabled) 1f else 0.4f)
             .reliefButtonSurface(shape, pressed)
             .clickable(interactionSource = src, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 22.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
-            ProvideTextStyle(MaterialTheme.typography.labelLarge) { content() }
+        // Прозрачность только у содержимого: alpha на всей кнопке обрезает тени по границам элемента.
+        Box(Modifier.alpha(if (enabled) 1f else 0.4f)) {
+            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+                ProvideTextStyle(MaterialTheme.typography.labelLarge) { content() }
+            }
         }
     }
 }
@@ -164,12 +166,11 @@ fun GlassIconButton(
         Box(
             modifier
                 .size(48.dp)
-                .alpha(if (enabled) 1f else 0.4f)
                 .clickable(interactionSource = src, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
             Box(Modifier.size(38.dp).reliefButtonSurface(CircleShape, pressed), contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription, Modifier.size(20.dp), tint = if (tint == Color.Unspecified) MaterialTheme.colorScheme.onSurface else tint)
+                Icon(icon, contentDescription, Modifier.size(20.dp).alpha(if (enabled) 1f else 0.4f), tint = if (tint == Color.Unspecified) MaterialTheme.colorScheme.onSurface else tint)
             }
         }
         return
