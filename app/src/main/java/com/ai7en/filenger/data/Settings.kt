@@ -41,7 +41,7 @@ data class SyncJob(
 /** Своя гамма, созданная по картинке: четыре цвета (ARGB). */
 data class CustomPalette(val id: String, val name: String, val colors: List<Int>)
 
-enum class DesignStyle { SoftGlass, LiquidGlass, SoftClay }
+enum class DesignStyle { SoftGlass, LiquidGlass, SoftClay, Relief }
 
 enum class AccentId { Palette, Blue, Green, Orange, Pink, Red, Violet, Teal, Yellow, Graphite }
 

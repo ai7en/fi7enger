@@ -28,6 +28,8 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.ui.draw.drawWithContent
@@ -84,6 +86,28 @@ fun accentBrush(): Brush {
     else Brush.linearGradient(listOf(lerp(primary, Color.White, 0.22f), primary))
 }
 
+/** Кнопка темы «Рельеф»: выпуклая, при нажатии вдавливается. Вокруг оставлен запас под тени. */
+@Composable
+private fun ReliefButton(onClick: () -> Unit, modifier: Modifier, enabled: Boolean, content: @Composable () -> Unit) {
+    val src = remember { MutableInteractionSource() }
+    val pressed by src.collectIsPressedAsState()
+    val shape = buttonShape(LocalButtonStyle.current)
+    Box(
+        modifier
+            .padding(6.dp)
+            .sizeIn(minHeight = 48.dp)
+            .alpha(if (enabled) 1f else 0.4f)
+            .reliefButtonSurface(shape, pressed)
+            .clickable(interactionSource = src, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 22.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+            ProvideTextStyle(MaterialTheme.typography.labelLarge) { content() }
+        }
+    }
+}
+
 /** Основная кнопка: вид зависит от выбранного набора кнопок. */
 @Composable
 fun GlassButton(
@@ -92,6 +116,7 @@ fun GlassButton(
     enabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
+    if (isRelief()) { ReliefButton(onClick, modifier, enabled, content); return }
     val scheme = MaterialTheme.colorScheme
     val glass = LocalGlass.current
     val style = LocalButtonStyle.current
@@ -133,6 +158,22 @@ fun GlassIconButton(
     enabled: Boolean = true,
     tint: Color = Color.Unspecified,
 ) {
+    if (isRelief()) {
+        val src = remember { MutableInteractionSource() }
+        val pressed by src.collectIsPressedAsState()
+        Box(
+            modifier
+                .size(48.dp)
+                .alpha(if (enabled) 1f else 0.4f)
+                .clickable(interactionSource = src, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(Modifier.size(38.dp).reliefButtonSurface(CircleShape, pressed), contentAlignment = Alignment.Center) {
+                Icon(icon, contentDescription, Modifier.size(20.dp), tint = if (tint == Color.Unspecified) MaterialTheme.colorScheme.onSurface else tint)
+            }
+        }
+        return
+    }
     val glass = LocalGlass.current
     val inner = when (LocalButtonStyle.current) {
         ButtonStyle.Capsule, ButtonStyle.Outline -> CircleShape
@@ -173,6 +214,12 @@ fun GlassIconButton(
 @Composable
 fun GlassIconTile(icon: ImageVector, tint: Color, modifier: Modifier = Modifier, size: Dp = 44.dp) {
     val shape = RoundedCornerShape(size * 0.32f)
+    if (isRelief()) {
+        Box(modifier.size(size).reliefInset(shape), contentAlignment = Alignment.Center) {
+            Icon(icon, null, Modifier.size(size * 0.55f), tint = tint)
+        }
+        return
+    }
     Box(
         modifier
             .size(size)
@@ -193,6 +240,7 @@ fun GlassSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: 
     val glass = LocalGlass.current
     val haptic = LocalHapticFeedback.current
     val thumbOffset by animateDpAsState(if (checked) 22.dp else 0.dp, spring(Spring.DampingRatioMediumBouncy), label = "thumb")
+    val relief = isRelief()
     Box(
         modifier
             .sizeIn(minWidth = 56.dp, minHeight = 48.dp)
@@ -207,7 +255,16 @@ fun GlassSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: 
             },
         contentAlignment = Alignment.Center,
     ) {
-        Box(
+        if (relief) {
+            Box(Modifier.width(52.dp).height(30.dp).reliefInset(CircleShape), contentAlignment = Alignment.CenterStart) {
+                Box(
+                    Modifier
+                        .offset(x = 4.dp + thumbOffset)
+                        .size(22.dp)
+                        .reliefShadow(CircleShape, large = false, fill = if (checked) scheme.primary else scheme.background),
+                )
+            }
+        } else Box(
             Modifier
                 .width(52.dp)
                 .height(30.dp)
@@ -266,6 +323,29 @@ fun GlassTextField(
 ) {
     val scheme = MaterialTheme.colorScheme
     val glass = LocalGlass.current
+    if (isRelief()) {
+        // Outlined-вариант режет плавающую подпись, поэтому в «Рельефе» это обычный TextField в вдавленной плашке.
+        val none = Color.Transparent
+        Box(modifier.padding(6.dp).reliefInset(RoundedCornerShape(20.dp))) {
+            androidx.compose.material3.TextField(
+                value = value,
+                onValueChange = onValueChange,
+                modifier = Modifier.fillMaxWidth(),
+                label = label?.let { { Text(it) } },
+                singleLine = singleLine,
+                readOnly = readOnly,
+                visualTransformation = visualTransformation,
+                keyboardOptions = keyboardOptions,
+                trailingIcon = trailingIcon,
+                colors = androidx.compose.material3.TextFieldDefaults.colors(
+                    focusedContainerColor = none, unfocusedContainerColor = none, disabledContainerColor = none, errorContainerColor = none,
+                    focusedIndicatorColor = none, unfocusedIndicatorColor = none, disabledIndicatorColor = none, errorIndicatorColor = none,
+                    cursorColor = scheme.onSurface,
+                ),
+            )
+        }
+        return
+    }
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
@@ -291,6 +371,7 @@ fun GlassTextField(
 /** Второстепенная кнопка диалога: «таблетка» со стеклянной заливкой и акцентным текстом. */
 @Composable
 fun GlassTextButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable () -> Unit) {
+    if (isRelief()) { ReliefButton(onClick, modifier, enabled, content); return }
     val scheme = MaterialTheme.colorScheme
     val glass = LocalGlass.current
     val shape = buttonShape(LocalButtonStyle.current)
@@ -318,6 +399,22 @@ fun GlassChip(selected: Boolean, onClick: () -> Unit, label: String, modifier: M
     val accent = accentBrush()
     val glass = LocalGlass.current
     val shape = buttonShape(LocalButtonStyle.current)
+    if (isRelief()) {
+        val src = remember { MutableInteractionSource() }
+        val pressed by src.collectIsPressedAsState()
+        Box(
+            modifier
+                .padding(6.dp)
+                .sizeIn(minHeight = 48.dp)
+                .reliefButtonSurface(shape, selected || pressed)
+                .selectable(selected = selected, interactionSource = src, indication = null, role = Role.RadioButton, onClick = onClick)
+                .padding(horizontal = 18.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(label, style = MaterialTheme.typography.labelLarge, color = scheme.onSurface, fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.Bold else null)
+        }
+        return
+    }
     val bg = if (selected) accent
     else Brush.linearGradient(listOf(glass.fillStrong, glass.fill))
     Box(
@@ -349,7 +446,7 @@ fun GlassDropdownMenu(
     if (!expanded) return
     val shape = RoundedCornerShape(24.dp)
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val padPx = with(density) { 16.dp.roundToPx() }
+    val padPx = with(density) { 24.dp.roundToPx() }
     val gapPx = with(density) { 4.dp.roundToPx() }
     val provider = remember(padPx, gapPx) {
         object : androidx.compose.ui.window.PopupPositionProvider {
@@ -387,7 +484,7 @@ fun GlassDropdownMenu(
         androidx.compose.runtime.LaunchedEffect(Unit) {
             appear.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow))
         }
-        Box(Modifier.padding(16.dp)) {
+        Box(Modifier.padding(24.dp)) {
             androidx.compose.foundation.layout.Column(
                 modifier
                     .graphicsLayer {
@@ -417,13 +514,24 @@ fun GlassMenuItem(
 ) {
     val scheme = MaterialTheme.colorScheme
     val color = if (selected) scheme.primary else scheme.onSurface
+    val relief = isRelief()
+    val src = remember { MutableInteractionSource() }
+    val pressed by src.collectIsPressedAsState()
     androidx.compose.foundation.layout.Row(
-        Modifier
+        (if (relief) Modifier
+            .fillMaxWidth()
+            .widthIn(min = 230.dp)
+            .padding(horizontal = 10.dp, vertical = 6.dp)
+            .reliefButtonSurface(RoundedCornerShape(18.dp), selected || pressed)
+            .heightIn(min = 48.dp)
+            .clickable(interactionSource = src, indication = null, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp)
+        else Modifier
             .fillMaxWidth()
             .widthIn(min = 230.dp)
             .heightIn(min = 52.dp)
             .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp),
+            .padding(horizontal = 18.dp)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
@@ -442,6 +550,7 @@ fun GlassMenuItem(
 
 @Composable
 fun GlassMenuDivider() {
+    if (isRelief()) { Spacer(Modifier.height(2.dp)); return }
     Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp).height(1.dp).background(LocalGlass.current.stroke))
 }
 
@@ -452,12 +561,14 @@ fun GlassSegmented(options: List<String>, selectedIndex: Int, onSelect: (Int) ->
     val accent = accentBrush()
     val glass = LocalGlass.current
     val haptic = LocalHapticFeedback.current
+    val relief = isRelief()
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
-            .clip(CircleShape)
-            .background(glass.fill)
-            .border(BorderStroke(1.dp, glassEdge()), CircleShape)
+            .then(
+                if (relief) Modifier.reliefInset(CircleShape)
+                else Modifier.clip(CircleShape).background(glass.fill).border(BorderStroke(1.dp, glassEdge()), CircleShape),
+            )
             .padding(4.dp),
     ) {
         val segment = maxWidth / options.size
@@ -467,10 +578,14 @@ fun GlassSegmented(options: List<String>, selectedIndex: Int, onSelect: (Int) ->
                 .offset(x = x)
                 .width(segment)
                 .height(44.dp)
-                .shadow(6.dp, CircleShape, ambientColor = glass.shadow, spotColor = scheme.primary.copy(alpha = 0.45f))
-                .clip(CircleShape)
-                .background(accent)
-                .border(BorderStroke(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.1f)))), CircleShape),
+                .then(
+                    if (relief) Modifier.reliefShadow(CircleShape, large = false)
+                    else Modifier
+                        .shadow(6.dp, CircleShape, ambientColor = glass.shadow, spotColor = scheme.primary.copy(alpha = 0.45f))
+                        .clip(CircleShape)
+                        .background(accent)
+                        .border(BorderStroke(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.1f)))), CircleShape),
+                ),
         )
         Row(Modifier.fillMaxWidth().height(44.dp)) {
             options.forEachIndexed { i, label ->
@@ -489,7 +604,8 @@ fun GlassSegmented(options: List<String>, selectedIndex: Int, onSelect: (Int) ->
                     Text(
                         label,
                         style = if (options.size >= 4) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
-                        color = if (selected) scheme.onPrimary else scheme.onSurface,
+                        color = if (selected && !relief) scheme.onPrimary else scheme.onSurface,
+                        fontWeight = if (selected && relief) androidx.compose.ui.text.font.FontWeight.Bold else null,
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis,

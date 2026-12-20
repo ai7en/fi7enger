@@ -40,6 +40,15 @@ fun GlassDialog(onDismissRequest: () -> Unit, content: @Composable ColumnScope.(
     val glass = LocalGlass.current
     val surface = MaterialTheme.colorScheme.surface
     val shape = RoundedCornerShape(32.dp)
+    if (glass.design == com.ai7en.filenger.data.DesignStyle.Relief) {
+        // Рельеф: непрозрачная выпуклая панель; поле вокруг оставлено под тени, окно диалога их не обрежет.
+        Dialog(onDismissRequest = onDismissRequest) {
+            Box(Modifier.padding(16.dp)) {
+                Column(Modifier.reliefShadow(shape, large = true), content = content)
+            }
+        }
+        return
+    }
     Dialog(onDismissRequest = onDismissRequest) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
         SideEffect {

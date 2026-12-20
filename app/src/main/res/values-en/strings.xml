@@ -472,4 +472,6 @@
     <string name="emu_none">No suitable apps found. Install an emulator that opens these files.</string>
     <string name="emu_remember">Remember for %1$s</string>
     <string name="emu_failed">Could not open the file in this emulator</string>
+    <string name="design_relief">Relief</string>
+    <string name="design_relief_desc">Neumorphism: raised and pressed surfaces of one colour, no blur or gradients.</string>
 </resources>

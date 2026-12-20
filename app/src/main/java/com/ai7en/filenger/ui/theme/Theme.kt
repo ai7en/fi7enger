@@ -58,6 +58,11 @@ private fun tokens(dark: Boolean, blobs: List<Color>, design: DesignStyle = Desi
         GlassTokens(Color(0x66FFFFFF), Color(0x99FFFFFF), Color(0x302A3A7A), Color(0xFFFFFFFF), Color(0x442A3A7A), blobs, design)
     }
     // Soft Clay: матовые непрозрачные «выпуклые» поверхности, подкрашенные цветом выбранной палитры.
+    // Рельеф: фон и поверхности одного цвета, форму задают тени (рисуются отдельно), поэтому обводок нет.
+    DesignStyle.Relief -> {
+        val bg = if (dark) Color(0xFF23262C) else Color(0xFFE9EAEE)
+        GlassTokens(bg, bg, Color.Transparent, Color.Transparent, Color.Transparent, blobs, design)
+    }
     DesignStyle.SoftClay -> {
         val base = if (dark) Color(0xFF242738) else Color(0xFFEDF0F8)
         val strong = if (dark) Color(0xFF2F3347) else Color.White
@@ -165,11 +170,39 @@ private fun schemeFor(dark: Boolean, spec: PaletteSpec): ColorScheme = if (dark)
     )
 }
 
+/**
+ * Схема «Рельеф»: фон и все поверхности одного цвета, без динамических цветов.
+ * Все surfaceContainer* и surfaceDim/Bright равны фону, иначе Material подмешивает сиреневые тона в диалоги и меню.
+ */
+private fun reliefScheme(dark: Boolean): ColorScheme {
+    val bg = if (dark) Color(0xFF23262C) else Color(0xFFE9EAEE)
+    val text = if (dark) Color(0xFFE6E8EE) else Color(0xFF1B1B1F)
+    val muted = if (dark) Color(0xFFB4BAC8) else Color(0xFF4A4D57)
+    val base = if (dark) darkColorScheme() else lightColorScheme()
+    return base.copy(
+        primary = text, onPrimary = bg,
+        secondary = text, onSecondary = bg,
+        tertiary = text, onTertiary = bg,
+        background = bg, onBackground = text,
+        surface = bg, onSurface = text,
+        surfaceVariant = bg, onSurfaceVariant = muted,
+        surfaceTint = Color.Transparent,
+        surfaceDim = bg, surfaceBright = bg,
+        surfaceContainerLowest = bg, surfaceContainerLow = bg, surfaceContainer = bg,
+        surfaceContainerHigh = bg, surfaceContainerHighest = bg,
+        primaryContainer = bg, onPrimaryContainer = text,
+        secondaryContainer = bg, onSecondaryContainer = text,
+        outline = muted, outlineVariant = bg,
+        error = if (dark) Color(0xFFFF8A9B) else Color(0xFFB3261E),
+    )
+}
+
 @Composable
 fun FilengerTheme(settings: AppSettings, content: @Composable () -> Unit) {
     val dark = resolveDark(settings)
     val context = LocalContext.current
-    val useDynamic = settings.palette == PaletteId.Dynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val relief = settings.designStyle == DesignStyle.Relief
+    val useDynamic = !relief && settings.palette == PaletteId.Dynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
     val scheme: ColorScheme
     val blobs: List<Color>
@@ -181,7 +214,7 @@ fun FilengerTheme(settings: AppSettings, content: @Composable () -> Unit) {
             settings.customPalettes.firstOrNull { it.id == settings.customPaletteId }?.let { paletteFromColors(it.colors) }
                 ?: Palettes.spec(PaletteId.Aurora)
         } else Palettes.spec(settings.palette)
-        scheme = schemeFor(dark, spec)
+        scheme = if (relief) reliefScheme(dark) else schemeFor(dark, spec)
         blobs = if (dark) spec.blobsDark else spec.blobsLight
     }
 
@@ -192,13 +225,13 @@ fun FilengerTheme(settings: AppSettings, content: @Composable () -> Unit) {
         tertiary = accent,
         onPrimary = if (accent.luminance() > 0.5f) Color(0xFF101010) else Color.White,
     )
-    val finalScheme = if (settings.designStyle == DesignStyle.SoftClay) {
+    val finalScheme = if (relief) tinted else if (settings.designStyle == DesignStyle.SoftClay) {
         if (dark) tinted.copy(background = lerp(Color(0xFF1B1D2A), tinted.primary, 0.12f), surface = lerp(Color(0xFF242738), tinted.primary, 0.14f))
         else tinted.copy(background = lerp(Color(0xFFE3E7F1), tinted.primary, 0.10f), surface = lerp(Color(0xFFEDF0F8), tinted.primary, 0.12f))
     } else tinted
     CompositionLocalProvider(
-        LocalFlatAccent provides (accent != null || !settings.gradients),
-        LocalGradients provides settings.gradients,
+        LocalFlatAccent provides (accent != null || !settings.gradients || relief),
+        LocalGradients provides (settings.gradients && !relief),
         LocalSimpleGlass provides settings.simpleGlass,
         LocalGlassTint provides settings.glassTint,
         LocalIconSet provides settings.iconSet,

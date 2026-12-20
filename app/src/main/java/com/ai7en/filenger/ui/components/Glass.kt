@@ -115,7 +115,9 @@ fun GlassBackground(modifier: Modifier = Modifier, content: @Composable BoxScope
     val glass = LocalGlass.current
     val hazeState = rememberHazeState()
     val gradients = com.ai7en.filenger.ui.theme.LocalGradients.current
-    val base = MaterialTheme.colorScheme.background.let { if (gradients) it else androidx.compose.ui.graphics.lerp(it, glass.blobs[0], 0.10f) }
+    val base = MaterialTheme.colorScheme.background.let {
+        if (gradients || glass.design == DesignStyle.Relief) it else androidx.compose.ui.graphics.lerp(it, glass.blobs[0], 0.10f)
+    }
     CompositionLocalProvider(LocalHazeState provides hazeState) {
         Box(modifier.fillMaxSize()) {
             Box(
@@ -178,6 +180,23 @@ fun GlassCard(
     val simple = LocalSimpleGlass.current
     val tintAlpha = LocalGlassTint.current
     val useBlur = blur && hazeState != null && blurSupported && !clay && !simple
+    if (design == DesignStyle.Relief) {
+        // Рельеф: панели выпуклые и непрозрачные, выбранная строка вдавлена (плюс контур для тех, кто не различает тени).
+        var r = if (highlight) Modifier.reliefInset(shape) else Modifier.reliefShadow(shape, large = blur)
+        if (highlight) r = r.border(BorderStroke(1.5.dp, primary.copy(alpha = 0.55f)), shape)
+        var rm = modifier.then(r)
+        if (onClick != null || onLongClick != null) {
+            val src = interactionSource ?: remember { MutableInteractionSource() }
+            rm = rm.combinedClickable(
+                interactionSource = src,
+                indication = LocalIndication.current,
+                onClick = { onClick?.invoke() },
+                onLongClick = onLongClick,
+            )
+        }
+        Column(rm.padding(contentPadding), content = content)
+        return
+    }
 
     // Платформенная тень просвечивает сквозь полупрозрачную заливку и рисует внутри карточки
     // прямоугольную полосу. Под блюром лежит непрозрачная подложка, и тень не видна,
@@ -251,10 +270,12 @@ fun GlassPill(
     content: @Composable () -> Unit,
 ) {
     val glass = LocalGlass.current
+    val relief = glass.design == DesignStyle.Relief
     Box(
         modifier
+            .then(if (relief && selected) Modifier.reliefInset(CircleShape) else Modifier)
             .clip(CircleShape)
-            .background(if (selected) glass.fillStrong else Color.Transparent)
+            .background(if (selected && !relief) glass.fillStrong else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
@@ -273,7 +294,7 @@ fun StatusBarGlass(panelHeight: Dp, modifier: Modifier = Modifier) {
     val background = MaterialTheme.colorScheme.background
     val glass = LocalGlass.current
     val hazeState = LocalHazeState.current
-    val canBlur = hazeState != null && blurSupported && !LocalSimpleGlass.current
+    val canBlur = hazeState != null && blurSupported && !LocalSimpleGlass.current && glass.design != DesignStyle.Relief
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     when (LocalStatusStyle.current) {
         StatusStyle.Fade -> {
@@ -338,6 +359,7 @@ private fun Modifier.glassBlur(
 @Composable
 fun Modifier.glassPanel(shape: RoundedCornerShape): Modifier {
     val glass = LocalGlass.current
+    if (glass.design == DesignStyle.Relief) return this.reliefShadow(shape, large = true)
     val hazeState = LocalHazeState.current
     val scheme = MaterialTheme.colorScheme
     val background = scheme.background

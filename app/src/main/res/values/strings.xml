@@ -472,4 +472,6 @@
     <string name="emu_none">Подходящих приложений не найдено. Установите эмулятор, который открывает такие файлы.</string>
     <string name="emu_remember">Запомнить для %1$s</string>
     <string name="emu_failed">Не удалось открыть файл в этом эмуляторе</string>
+    <string name="design_relief">Рельеф</string>
+    <string name="design_relief_desc">Неоморфизм: выпуклые и вдавленные поверхности одного цвета, без блюра и градиентов.</string>
 </resources>

@@ -217,7 +217,7 @@ private fun SettingsContent(vm: SettingsViewModel) {
             Spacer(Modifier.size(8.dp))
             val designs = com.ai7en.filenger.data.DesignStyle.entries
             GlassSegmented(
-                listOf(stringResource(R.string.design_soft_glass), stringResource(R.string.design_liquid), stringResource(R.string.design_clay)),
+                listOf(stringResource(R.string.design_soft_glass), stringResource(R.string.design_liquid), stringResource(R.string.design_clay), stringResource(R.string.design_relief)),
                 designs.indexOf(settings.designStyle),
                 { vm.setDesignStyle(designs[it]) },
             )
@@ -228,6 +228,7 @@ private fun SettingsContent(vm: SettingsViewModel) {
                         com.ai7en.filenger.data.DesignStyle.SoftGlass -> R.string.design_soft_glass_desc
                         com.ai7en.filenger.data.DesignStyle.LiquidGlass -> R.string.design_liquid_desc
                         com.ai7en.filenger.data.DesignStyle.SoftClay -> R.string.design_clay_desc
+                        com.ai7en.filenger.data.DesignStyle.Relief -> R.string.design_relief_desc
                     },
                 ),
                 style = MaterialTheme.typography.bodySmall,
@@ -340,15 +341,11 @@ private fun SettingsContent(vm: SettingsViewModel) {
             Spacer(Modifier.size(12.dp))
             Text(stringResource(R.string.settings_glass_tint), style = MaterialTheme.typography.titleSmall)
             var tint by remember(settings.glassTint) { mutableStateOf(settings.glassTint) }
-            Slider(
+            com.ai7en.filenger.ui.components.GlassSlider(
                 value = tint,
                 onValueChange = { tint = it },
                 onValueChangeFinished = { vm.setGlassTint(tint) },
                 valueRange = 0f..0.8f,
-                colors = SliderDefaults.colors(
-                    thumbColor = MaterialTheme.colorScheme.primary,
-                    activeTrackColor = MaterialTheme.colorScheme.primary,
-                ),
             )
             Text(stringResource(R.string.settings_glass_tint_body), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
